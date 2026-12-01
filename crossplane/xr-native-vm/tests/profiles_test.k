@@ -20,26 +20,29 @@ _LIMITS = {
     use_case = {enum = ["baseos", "kind"]}
     size = {enum = ["small", "medium"]}
     environment_config = {enum = ["labul"]}
-    source_path = {pattern = r"^clusters/[a-z0-9/-]+-orders-xrs/[a-z0-9-]+\.yaml$"}
+    source_path = {pattern = r"^clusters/labul/[a-z0-9/-]+-orders-xrs/[a-z0-9-]+\.yaml$"}
     order_id = {pattern = r"^ord-[0-9a-f]{12}$"}
 }
 
 # The persona team's profile comes first: a persona also has
 # backstage-developer, and the first matching profile applies.
 test_profile_order = lambda {
-    # exactly these two: an added profile (a wider one, a catch-all) must be
-    # a deliberate change of this test too
-    assert len(_profiles) == 2, "profiles: ${[p.roles for p in _profiles]}"
+    # exactly these three: an added profile (a wider one) must be a
+    # deliberate change of this test too; the catch-all last
+    assert len(_profiles) == 3, "profiles: ${[p.roles for p in _profiles]}"
     assert _profiles[0].roles == ["backstage-team-ai-personas"]
     assert _profiles[1].roles == ["backstage-developer"]
+    assert _profiles[2].roles == ["*"]
 }
 
 test_profile_values = lambda {
     _persona = _profile("backstage-team-ai-personas").parameters
     _dev = _profile("backstage-developer").parameters
+    _rest = _profiles[2].parameters
     assert _persona.management_cluster.enum == ["machinery-labul", "machinery-dev"]
     assert _dev.management_cluster.enum == ["machinery-labul"]
-    _checks = [[_p[k] == v for k, v in _LIMITS] for _p in [_persona, _dev]]
+    assert _rest.management_cluster.enum == ["machinery-labul"]
+    _checks = [[_p[k] == v for k, v in _LIMITS] for _p in [_persona, _dev, _rest]]
     assert all c in _checks {all x in c {x}}
 }
 
@@ -55,11 +58,18 @@ test_profile_narrows = lambda {
 
 # What the order service sends passes; anything outside an orders directory,
 # or a hand-made order ID, does not.
+# Who may order at all: the unlock role order-vm is the way in for anybody
+# who is not a developer.
+test_order_roles = lambda {
+    assert _tmpl.spec.orderRoles == ["backstage-platform", "backstage-developer", "backstage-team-ai-personas", "order-vm"]
+}
+
 test_profile_patterns = lambda {
     _path = _LIMITS.source_path.pattern
     assert regex.match("clusters/labul/proxmox/machinery-labul-orders-xrs/web1.yaml", _path)
     assert regex.match("clusters/labul/proxmox/machinery-dev-orders-xrs/vm2.yaml", _path)
     assert not regex.match("clusters/labul/proxmox/machinery-labul-xrs/web1.yaml", _path)
+    assert not regex.match("clusters/labda/vsphere/machinery-orders-xrs/web1.yaml", _path)
     assert not regex.match("clusters/labul/proxmox/machinery-labul-orders-xrs/sub/web1.yml", _path)
     assert not regex.match("../machinery-labul-orders-xrs/web1.yaml", _path)
     assert not regex.match("clusters/labul/proxmox/machinery-labul-orders-xrs/Web1.yaml", _path)

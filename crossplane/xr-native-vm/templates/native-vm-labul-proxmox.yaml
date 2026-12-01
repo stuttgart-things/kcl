@@ -16,6 +16,14 @@ spec:
   type: xr-native-vm
   source: oci://ghcr.io/stuttgart-things/xr-native-vm
   tag: 0.5.1
+  # Who may order at all (claim-machinery-api#154): developers, the AI
+  # personas' team, and the unlock role order-vm (the same role that unlocks
+  # the VM order in Backstage). Anybody else gets 403. Admins pass anyway.
+  orderRoles:
+    - backstage-platform
+    - backstage-developer
+    - backstage-team-ai-personas
+    - order-vm
   # Order = layout order: name, use case, the fields of the chosen use case,
   # size, who. showWhen/enumWhen (claim-machinery-api#135) hide fields that
   # do not apply and narrow size per use case; clients that do not know them
@@ -243,7 +251,7 @@ spec:
         size: {enum: [small, medium]}
         management_cluster: {enum: [machinery-labul, machinery-dev]}
         environment_config: {enum: [labul]}
-        source_path: {pattern: '^clusters/[a-z0-9/-]+-orders-xrs/[a-z0-9-]+\.yaml$'}
+        source_path: {pattern: '^clusters/labul/[a-z0-9/-]+-orders-xrs/[a-z0-9-]+\.yaml$'}
         order_id: {pattern: '^ord-[0-9a-f]{12}$'}
     # Every other developer: the lab's factory only.
     - roles: [backstage-developer]
@@ -252,5 +260,16 @@ spec:
         size: {enum: [small, medium]}
         management_cluster: {enum: [machinery-labul]}
         environment_config: {enum: [labul]}
-        source_path: {pattern: '^clusters/[a-z0-9/-]+-orders-xrs/[a-z0-9-]+\.yaml$'}
+        source_path: {pattern: '^clusters/labul/[a-z0-9/-]+-orders-xrs/[a-z0-9-]+\.yaml$'}
+        order_id: {pattern: '^ord-[0-9a-f]{12}$'}
+    # Everybody else who passes orderRoles (an unlock role such as order-vm,
+    # with or without a team): the developer's limits. Last, it catches every
+    # role.
+    - roles: ["*"]
+      parameters:
+        use_case: {enum: [baseos, kind]}
+        size: {enum: [small, medium]}
+        management_cluster: {enum: [machinery-labul]}
+        environment_config: {enum: [labul]}
+        source_path: {pattern: '^clusters/labul/[a-z0-9/-]+-orders-xrs/[a-z0-9-]+\.yaml$'}
         order_id: {pattern: '^ord-[0-9a-f]{12}$'}

@@ -154,18 +154,21 @@ them but emits a plain dict, so schema defaults do not leak into the order.
 
 `templates/native-vm-labul-proxmox.yaml` carries `spec.profiles`
 (claim-machinery-api#154): what a non-admin may order through
-claim-machinery-api. The first profile naming one of the caller's roles
-applies; admins get the full template.
+claim-machinery-api. Only `orderRoles` may order at all (developers, the AI
+personas' team, the unlock role `order-vm`; anybody else gets 403). The first
+profile naming one of the caller's roles applies, the `*` profile catches the
+rest; admins get the full template.
 
 | Profile | use_case | size | management_cluster |
 |---|---|---|---|
 | `backstage-team-ai-personas` (first) | baseos, kind | small, medium | the factory and its staging cluster |
 | `backstage-developer` | baseos, kind | small, medium | the factory only |
+| `*` (everybody else past `orderRoles`) | baseos, kind | small, medium | the factory only |
 
 Both limit the values the order service sets itself by enum or pattern, never
 by `fixed` (the order service renders with the orderer's token, so a fixed
 field would drop its values): `source_path` must name a file in an orders
-directory (`^clusters/[a-z0-9/-]+-orders-xrs/[a-z0-9-]+\.yaml$`), `order_id`
+directory of the lab (`^clusters/labul/[a-z0-9/-]+-orders-xrs/[a-z0-9-]+\.yaml$`), `order_id`
 must look like one (`^ord-[0-9a-f]{12}$`), `environment_config` is the lab's.
 Larger sizes and other use cases are meant to come through unlock roles.
 
