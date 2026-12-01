@@ -24,7 +24,7 @@ _LIMITS = {
     order_id = {pattern = r"^ord-[0-9a-f]{12}$"}
 }
 
-# The persona team's profile comes first: a persona also has
+# The staging team's profile comes first: its members also have
 # backstage-developer, and the first matching profile applies.
 test_profile_order = lambda {
     # exactly these three: an added profile (a wider one) must be a
@@ -36,13 +36,13 @@ test_profile_order = lambda {
 }
 
 test_profile_values = lambda {
-    _persona = _profile("backstage-team-ai-personas").parameters
+    _staging = _profile("backstage-team-ai-personas").parameters
     _dev = _profile("backstage-developer").parameters
     _rest = _profiles[2].parameters
-    assert _persona.management_cluster.enum == ["machinery-labul", "machinery-dev"]
+    assert _staging.management_cluster.enum == ["machinery-labul", "machinery-dev"]
     assert _dev.management_cluster.enum == ["machinery-labul"]
     assert _rest.management_cluster.enum == ["machinery-labul"]
-    _checks = [[_p[k] == v for k, v in _LIMITS] for _p in [_persona, _dev, _rest]]
+    _checks = [[_p[k] == v for k, v in _LIMITS] for _p in [_staging, _dev, _rest]]
     assert all c in _checks {all x in c {x}}
 }
 
@@ -56,14 +56,14 @@ test_profile_narrows = lambda {
     assert not _defaults, "template defaults outside a profile: ${_defaults}"
 }
 
-# What the order service sends passes; anything outside an orders directory,
-# or a hand-made order ID, does not.
 # Who may order at all: the unlock role order-vm is the way in for anybody
 # who is not a developer.
 test_order_roles = lambda {
     assert _tmpl.spec.orderRoles == ["backstage-platform", "backstage-developer", "backstage-team-ai-personas", "order-vm"]
 }
 
+# What the order service sends passes; anything outside an orders directory,
+# or a hand-made order ID, does not.
 test_profile_patterns = lambda {
     _path = _LIMITS.source_path.pattern
     assert regex.match("clusters/labul/proxmox/machinery-labul-orders-xrs/web1.yaml", _path)

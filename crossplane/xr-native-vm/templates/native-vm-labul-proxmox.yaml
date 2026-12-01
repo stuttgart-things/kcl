@@ -16,8 +16,8 @@ spec:
   type: xr-native-vm
   source: oci://ghcr.io/stuttgart-things/xr-native-vm
   tag: 0.5.1
-  # Who may order at all (claim-machinery-api#154): developers, the AI
-  # personas' team, and the unlock role order-vm (the same role that unlocks
+  # Who may order at all (claim-machinery-api#154): developers, the staging
+  # team, and the unlock role order-vm (the same role that unlocks
   # the VM order in Backstage). Anybody else gets 403. Admins pass anyway.
   orderRoles:
     - backstage-platform
@@ -242,9 +242,9 @@ spec:
   # service renders with the orderer's token, and a fixed field would drop its
   # values. Bigger sizes and other use cases come later through unlock roles.
   profiles:
-    # The AI personas' team: the staging factory too (their verification
-    # orders run there). Before the general developer profile, so it wins for
-    # a persona that also has backstage-developer.
+    # The staging team: the staging factory too (its verification orders run
+    # there). Before the general developer profile, so it wins for a member
+    # who also has backstage-developer.
     - roles: [backstage-team-ai-personas]
       parameters:
         use_case: {enum: [baseos, kind]}
