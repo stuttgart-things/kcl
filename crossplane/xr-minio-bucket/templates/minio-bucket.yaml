@@ -18,11 +18,35 @@ metadata:
 spec:
   type: xr-minio-bucket
   source: oci://ghcr.io/stuttgart-things/xr-minio-bucket
-  tag: 0.1.0
-  # Platform team only for now (stuttgart-things#4822). Admins
+  tag: 0.2.0
+  # Platform team (stuttgart-things#4822), plus the unlock role order-bucket
+  # for an automated release gate on the staging cluster, held by a machine
+  # identity only and narrowed by the profile below. Admins
   # (AUTH_ADMIN_ROLES) may order anyway.
   orderRoles:
     - backstage-platform
+    - order-bucket
+  # First match wins; a caller whose roles no profile names (the platform
+  # team) and admins get the full template (claim-machinery-api#154).
+  profiles:
+    # The release gate: a throwaway bucket kargo-verify-<id> on the staging
+    # cluster, removed again by its teardown (DeleteIfEmpty), with the
+    # default writer user and key Secret. Values the order service sets
+    # itself (management_cluster, source_path, order_id) are limited by enum
+    # or pattern, never fixed: claim-machinery-api replaces a non-admin's
+    # value for a fixed field.
+    - roles: [order-bucket]
+      parameters:
+        name: {pattern: '^kargo-verify-[a-z0-9-]+$'}
+        management_cluster: {enum: [machinery-dev], default: machinery-dev}
+        provider_config: {enum: [minio], default: minio}
+        deletion_policy: {enum: [DeleteIfEmpty], default: DeleteIfEmpty}
+        user: {hidden: true}
+        access_name: {hidden: true}
+        secret_namespace: {hidden: true}
+        region: {hidden: true}
+        source_path: {pattern: '^clusters/labul/proxmox/machinery-dev-orders-xrs/kargo-verify-[a-z0-9-]+\.yaml$'}
+        order_id: {pattern: '^ord-[0-9a-f]{12}$'}
   parameters:
     - name: name
       title: Bucket Name
@@ -36,7 +60,7 @@ spec:
 
     # The NAME means the same MinIO on every management cluster: minio-labda
     # = LabDA (sthings-platform), only on machinery; minio = LabUL
-    # (platform-sthings), on machinery and machinery-labul.
+    # (platform-sthings), on machinery, machinery-labul and machinery-dev.
     - name: provider_config
       title: MinIO
       type: string
@@ -48,6 +72,7 @@ spec:
       enumWhen:
         management_cluster:
           machinery-labul: [minio]
+          machinery-dev: [minio]
 
     # Crossplane knows Delete/Orphan; the Composition maps DeleteIfEmpty to
     # provider-minio's bucketDeletionPolicy, whose delete refuses a bucket

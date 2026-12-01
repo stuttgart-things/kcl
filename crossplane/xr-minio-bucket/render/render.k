@@ -25,11 +25,13 @@ _bool = lambda p: {str:}, k: str, fallback: bool -> bool {
 
 # provider-minio ProviderConfigs. The NAME means the same MinIO on every
 # management cluster: `minio` is the LabUL MinIO (platform-sthings), on
-# machinery and machinery-labul alike; `minio-labda` is the LabDA MinIO
-# (sthings-platform) and exists on machinery only.
+# machinery, machinery-labul and the staging cluster machinery-dev alike;
+# `minio-labda` is the LabDA MinIO (sthings-platform) and exists on machinery
+# only.
 PROVIDER_CONFIGS: {str:[str]} = {
     "machinery" = ["minio-labda", "minio"]
     "machinery-labul" = ["minio"]
+    "machinery-dev" = ["minio"]
 }
 
 # Where each management cluster's orders live (one file per order, no
@@ -37,6 +39,7 @@ PROVIDER_CONFIGS: {str:[str]} = {
 ORDERS_DIRS: {str:str} = {
     "machinery" = "clusters/labda/vsphere/machinery-orders-xrs"
     "machinery-labul" = "clusters/labul/proxmox/machinery-labul-orders-xrs"
+    "machinery-dev" = "clusters/labul/proxmox/machinery-dev-orders-xrs"
 }
 
 # What deleting the XR does to the BUCKET (the XRD's spec.deletionPolicy):

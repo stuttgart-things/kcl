@@ -10,7 +10,9 @@ It writes the same XR as the hand-written buckets in
 against them (see [Tests](#tests)).
 
 ClaimTemplate: [`templates/minio-bucket.yaml`](templates/minio-bucket.yaml),
-`orderRoles: [backstage-platform]` (platform team only for now).
+`orderRoles: [backstage-platform, order-bucket]`. The platform team gets the
+full template; `order-bucket` is narrowed by a role profile (see
+[Role profile](#role-profile-order-bucket)).
 
 ## Output
 
@@ -29,7 +31,8 @@ One `MinioBucket` (cluster-scoped, so no namespace), named after the bucket:
 | `spec.access` | with `user` (default): one entry `writer`, `scope: bucket`, keys in Secret `default/<name>` |
 
 Orders directories: `machinery` → `clusters/labda/vsphere/machinery-orders-xrs`,
-`machinery-labul` → `clusters/labul/proxmox/machinery-labul-orders-xrs`. Another
+`machinery-labul` → `clusters/labul/proxmox/machinery-labul-orders-xrs`,
+`machinery-dev` → `clusters/labul/proxmox/machinery-dev-orders-xrs`. Another
 management cluster needs `source_path` (machinery-order-service always sets it
 from the ManagementCluster's `ordersPath`).
 
@@ -38,7 +41,7 @@ from the ManagementCluster's `ordersPath`).
 | `provider_config` | MinIO | on |
 |---|---|---|
 | `minio-labda` (default) | LabDA, sthings-platform (`minio.sthings-platform.4sthings.tiab.ssc.sva.de`) | `machinery` |
-| `minio` | LabUL, platform-sthings (`artifacts.platform.sthings-vsphere.labul.sva.de`) | `machinery`, `machinery-labul` |
+| `minio` | LabUL, platform-sthings (`artifacts.platform.sthings-vsphere.labul.sva.de`) | `machinery`, `machinery-labul`, `machinery-dev` |
 
 **`minio-labda` exists only on `machinery`.** **`minio` is the LabUL MinIO on
 both management clusters** -- also on `machinery` (LabDA), where it is not the
@@ -50,7 +53,30 @@ the same way (`enumWhen`).
 
 Defined in stuttgart-things: `clusters/labda/vsphere/machinery-fleet-state/`
 `minio-labda.yaml` and `providerconfigs.yaml` (`minio`),
-`clusters/labul/proxmox/machinery-labul-fleet-state/providerconfigs.yaml` (`minio`).
+`clusters/labul/proxmox/machinery-labul-fleet-state/providerconfigs.yaml` and
+`clusters/labul/proxmox/machinery-dev-fleet-state/providerconfigs.yaml` (`minio`).
+
+## Role profile `order-bucket`
+
+`order-bucket` is an unlock role for an automated release gate: a machine
+identity orders a throwaway bucket on the staging cluster, checks it and
+tears it down. claim-machinery-api (#154, v0.37.0+) enforces the profile for
+every non-admin caller holding the role; a value outside it gives **400**.
+
+| Parameter | Limit |
+|---|---|
+| `name` | `^kargo-verify-[a-z0-9-]+$` (plus the template's own pattern) |
+| `management_cluster` | `machinery-dev` only |
+| `provider_config` | `minio` only |
+| `deletion_policy` | `DeleteIfEmpty` only |
+| `user`, `access_name`, `secret_namespace`, `region` | hidden: the template's default |
+| `source_path` | the staging cluster's orders directory, `kargo-verify-*.yaml` |
+| `order_id` | `^ord-[0-9a-f]{12}$` |
+
+`management_cluster`, `source_path` and `order_id` are set by
+machinery-order-service, so they are limited by enum or pattern and never
+`fixed` (claim-machinery-api replaces a non-admin's value for a fixed
+field). The platform team matches no profile and keeps the full template.
 
 ## Teardown: what is deleted
 
@@ -104,3 +130,6 @@ kcl test ./...
   `deletionPolicy: Orphan` and no `metadata.namespace` (the hand-written ones
   carry a `namespace: default` that a cluster-scoped XR ignores).
 - `tests/refusals_test.k`: every refusal above, and the allowed combinations.
+- `tests/profiles_test.k`: golden test of the `order-bucket` profile -- the
+  gate, exactly one profile, its exact limits, that it only narrows, and the
+  name and path patterns with examples that pass and are refused.
