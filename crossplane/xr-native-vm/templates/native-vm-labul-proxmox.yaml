@@ -15,7 +15,15 @@ metadata:
 spec:
   type: xr-native-vm
   source: oci://ghcr.io/stuttgart-things/xr-native-vm
-  tag: 0.5.0
+  tag: 0.5.1
+  # Who may order at all (claim-machinery-api#154): developers, the staging
+  # team, and the unlock role order-vm (the same role that unlocks
+  # the VM order in Backstage). Anybody else gets 403. Admins pass anyway.
+  orderRoles:
+    - backstage-platform
+    - backstage-developer
+    - backstage-team-ai-personas
+    - order-vm
   # Order = layout order: name, use case, the fields of the chosen use case,
   # size, who. showWhen/enumWhen (claim-machinery-api#135) hide fields that
   # do not apply and narrow size per use case; clients that do not know them
@@ -225,3 +233,43 @@ spec:
       default: ""
       hidden: true
       description: "empty = the lab's"
+
+  # Role profiles (claim-machinery-api#154): what a non-admin may order. The
+  # first profile that names one of the caller's roles applies; admins
+  # (backstage-platform) get the full template. Profiles only narrow. Values
+  # the order service sets itself (management_cluster, source_path, order_id,
+  # environment_config) are limited by enum/pattern, never fixed: the order
+  # service renders with the orderer's token, and a fixed field would drop its
+  # values. Bigger sizes and other use cases come later through unlock roles.
+  profiles:
+    # The staging team: the staging factory too (its verification orders run
+    # there). Before the general developer profile, so it wins for a member
+    # who also has backstage-developer.
+    - roles: [backstage-team-ai-personas]
+      parameters:
+        use_case: {enum: [baseos, kind]}
+        size: {enum: [small, medium]}
+        management_cluster: {enum: [machinery-labul, machinery-dev]}
+        environment_config: {enum: [labul]}
+        source_path: {pattern: '^clusters/labul/[a-z0-9/-]+-orders-xrs/[a-z0-9-]+\.yaml$'}
+        order_id: {pattern: '^ord-[0-9a-f]{12}$'}
+    # Every other developer: the lab's factory only.
+    - roles: [backstage-developer]
+      parameters:
+        use_case: {enum: [baseos, kind]}
+        size: {enum: [small, medium]}
+        management_cluster: {enum: [machinery-labul]}
+        environment_config: {enum: [labul]}
+        source_path: {pattern: '^clusters/labul/[a-z0-9/-]+-orders-xrs/[a-z0-9-]+\.yaml$'}
+        order_id: {pattern: '^ord-[0-9a-f]{12}$'}
+    # Everybody else who passes orderRoles (an unlock role such as order-vm,
+    # with or without a team): the developer's limits. Last, it catches every
+    # role.
+    - roles: ["*"]
+      parameters:
+        use_case: {enum: [baseos, kind]}
+        size: {enum: [small, medium]}
+        management_cluster: {enum: [machinery-labul]}
+        environment_config: {enum: [labul]}
+        source_path: {pattern: '^clusters/labul/[a-z0-9/-]+-orders-xrs/[a-z0-9-]+\.yaml$'}
+        order_id: {pattern: '^ord-[0-9a-f]{12}$'}
