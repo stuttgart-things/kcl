@@ -27,6 +27,9 @@ _LIMITS = {
 # The persona team's profile comes first: a persona also has
 # backstage-developer, and the first matching profile applies.
 test_profile_order = lambda {
+    # exactly these two: an added profile (a wider one, a catch-all) must be
+    # a deliberate change of this test too
+    assert len(_profiles) == 2, "profiles: ${[p.roles for p in _profiles]}"
     assert _profiles[0].roles == ["backstage-team-ai-personas"]
     assert _profiles[1].roles == ["backstage-developer"]
 }
@@ -55,7 +58,7 @@ test_profile_narrows = lambda {
 test_profile_patterns = lambda {
     _path = _LIMITS.source_path.pattern
     assert regex.match("clusters/labul/proxmox/machinery-labul-orders-xrs/web1.yaml", _path)
-    assert regex.match("clusters/labul/proxmox/machinery-dev-orders-xrs/persona-ssh-auto.yaml", _path)
+    assert regex.match("clusters/labul/proxmox/machinery-dev-orders-xrs/vm2.yaml", _path)
     assert not regex.match("clusters/labul/proxmox/machinery-labul-xrs/web1.yaml", _path)
     assert not regex.match("clusters/labul/proxmox/machinery-labul-orders-xrs/sub/web1.yml", _path)
     assert not regex.match("../machinery-labul-orders-xrs/web1.yaml", _path)
