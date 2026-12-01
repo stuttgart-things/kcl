@@ -157,6 +157,9 @@ _devPlays = [
     *(["sthings.baseos.semantic_release"] if "semantic-release" in _f else [])
     *(["sthings.container.docker"] if _docker else [])
     *(["sthings.container.tools"] if "toolchain" in _f else [])
+    # Kargo CLI, pinned to the Kargo server (stuttgart-things/ansible#1506,
+    # stuttgart-things#5230). Dev only -- not in the runner tool chain.
+    *(["sthings.container.kargo"] if "toolchain" in _f else [])
     *(["sthings.container.nerdctl"] if "nerdctl" in _f else [])
     *(["sthings.container.podman"] if "podman" in _f else [])
     *(["sthings.baseos.vhs"] if "vhs" in _f else [])
