@@ -65,6 +65,11 @@ import ..schema as s
 # zitadel-oidc-client v0.2.0 added (first consumer: the Argo CD login of
 # oidc-test1, from machinery-dev); minio v0.1.0 -> v0.1.2 (status.share
 # renders [] instead of null, #577). No new dependsOn floor.
+#
+# 0.41.0 (2026-12-02, crossplane-configurations#578/#579): minio v0.1.2 ->
+# v0.2.0 -- spec.objectLock (locked bucket, created by an OpenTofu Workspace)
+# and spec.versioning (minio_s3_bucket_versioning via a Workspace). New
+# dependsOn provider-opentofu >=v1.0.3, already in this profile (v1.1.6).
 machinery: s.Profile = {
     crossplaneVersion = "2.4.2"
     packages = [
@@ -778,11 +783,14 @@ machinery: s.Profile = {
         # Nothing pulls minio: it is on kind5 because the play installs it, and a
         # machinery cluster rebuilt from this catalog did not have it (flux#506).
         # Buckets need a per-environment minio.crossplane.io ProviderConfig with
-        # admin keys — cluster fact, not here.
+        # admin keys — cluster fact, not here. Since v0.2.0 objectLock and
+        # versioning run an OpenTofu Workspace: its dependsOn on
+        # provider-opentofu is met above, the opentofu ClusterProviderConfig
+        # (`s3`) is a cluster fact.
         s.Package {
             kind = "Configuration"
             name = "stuttgart-things-crossplane-configurations-minio"
-            package = "ghcr.io/stuttgart-things/crossplane-configurations/minio:v0.1.2"
+            package = "ghcr.io/stuttgart-things/crossplane-configurations/minio:v0.2.0"
         }
         # zitadel-oidc-client (crossplane-configurations#575/#576): one ZITADEL
         # OIDC app per XR, client ID + secret to Vault -- e.g. the Argo CD login
