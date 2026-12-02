@@ -217,8 +217,8 @@ jobs:
       # (claim-machinery-api refuses a render that is anything else):
       # tests/lint/template-xr.py renders each template with its defaults.
       # The templates an order service lists also need orderRoles (without
-      # them every authenticated caller may order); its counter-checks are
-      # tests/lint/test_template_xr.py.
+      # them every authenticated caller may order); the lint's counter-checks
+      # are tests/lint/test_template_xr.py.
       - uses: actions/setup-python@v7
         if: hashFiles(format('{0}/templates/*.yaml', matrix.module)) != ''
         with:

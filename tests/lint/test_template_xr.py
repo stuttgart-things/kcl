@@ -8,8 +8,9 @@ one with roles must pass. The templates here declare no spec.xr
 Usage:
   python3 tests/lint/test_template_xr.py
 """
+import contextlib
 import importlib.util
-import sys
+import io
 import tempfile
 import unittest
 from pathlib import Path
@@ -35,7 +36,8 @@ def run_check(tmpl):
     with tempfile.TemporaryDirectory() as d:
         (Path(d) / "templates").mkdir()
         (Path(d) / "templates" / "t.yaml").write_text(yaml.safe_dump(tmpl))
-        fails, _ = template_xr.check(d)
+        with contextlib.redirect_stdout(io.StringIO()):
+            fails, _ = template_xr.check(d)
     return [f for f in fails if "orderRoles" in f]
 
 
@@ -62,4 +64,4 @@ class OrderRoles(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    sys.exit(unittest.main(verbosity=2))
+    unittest.main(verbosity=2)
