@@ -5,7 +5,8 @@
 # not include tests/ or its own workflow file. A change to the lint alone (or
 # to the step that calls it) would therefore merge without any run, e.g. one
 # that weakens the orderRoles rule. This workflow closes that gap: it runs on
-# every change to tests/lint/** and to the workflows that call the lint.
+# every change to tests/lint/**, to KCL Module CI (which calls the lint)
+# and to this file.
 name: Lint Scripts
 
 on:
@@ -54,5 +55,5 @@ jobs:
         # templates it will meet, the required ones included.
         run: |
           set -euo pipefail
-          mapfile -t modules < <(find . -mindepth 3 -maxdepth 3 -type d -name templates -not -path './tests/*' -not -path './.git/*' | sed -e 's#^\./##' -e 's#/templates$##' | sort)
+          mapfile -t modules < <(find . -mindepth 3 -maxdepth 3 -type d -name templates -not -path './tests/*' | sed -e 's#^\./##' -e 's#/templates$##' | sort)
           python3 tests/lint/template-xr.py "${modules[@]}"
