@@ -213,6 +213,22 @@ jobs:
             echo "⚠️  No tests directory found, skipping tests"
           fi
 
+      # spec.xr of a ClaimTemplate is what the module renders
+      # (claim-machinery-api refuses a render that is anything else):
+      # tests/lint/template-xr.py renders each template with its defaults.
+      - uses: actions/setup-python@v7
+        if: hashFiles(format('{0}/templates/*.yaml', matrix.module)) != ''
+        with:
+          python-version: "3.15"
+
+      - name: ClaimTemplates render their spec.xr
+        if: hashFiles(format('{0}/templates/*.yaml', matrix.module)) != ''
+        env:
+          MODULE: ${{ matrix.module }}
+        run: |
+          pip install --quiet --disable-pip-version-check pyyaml
+          python3 tests/lint/template-xr.py "${MODULE}"
+
       - name: Test module execution
         working-directory: ${{ matrix.module }}
         run: |
