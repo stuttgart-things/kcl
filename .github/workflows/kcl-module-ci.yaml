@@ -216,17 +216,21 @@ jobs:
       # spec.xr of a ClaimTemplate is what the module renders
       # (claim-machinery-api refuses a render that is anything else):
       # tests/lint/template-xr.py renders each template with its defaults.
+      # The templates an order service lists also need orderRoles (without
+      # them every authenticated caller may order); its counter-checks are
+      # tests/lint/test_template_xr.py.
       - uses: actions/setup-python@v7
         if: hashFiles(format('{0}/templates/*.yaml', matrix.module)) != ''
         with:
           python-version: "3.15"
 
-      - name: ClaimTemplates render their spec.xr
+      - name: ClaimTemplates render their spec.xr and name their orderRoles
         if: hashFiles(format('{0}/templates/*.yaml', matrix.module)) != ''
         env:
           MODULE: ${{ matrix.module }}
         run: |
           pip install --quiet --disable-pip-version-check pyyaml
+          python3 tests/lint/test_template_xr.py
           python3 tests/lint/template-xr.py "${MODULE}"
 
       - name: Test module execution

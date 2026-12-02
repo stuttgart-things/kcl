@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""A ClaimTemplate's spec.xr is what its module renders.
+"""A ClaimTemplate's spec.xr is what its module renders, and the templates an
+order service lists name who may order them.
 
 claim-machinery-api serves spec.xr ({apiVersion, kind}) so clients know a
 template's kind before they render: an order service offers the template only
@@ -20,8 +21,14 @@ default are left out (claim-machinery-api would send an empty value), values
 are quoted by their YAML type rather than the declared type, and default
 references ({{.x}}) or valueFrom are not resolved.
 
-REQUIRED lists the templates that must declare spec.xr: dropping it there
-fails instead of being skipped.
+REQUIRED lists the templates an order service lists by kind. They must
+declare spec.xr (dropping it there fails instead of being skipped) and a
+non-empty spec.orderRoles: claim-machinery-api lets every authenticated
+caller order a template without orderRoles, a caller with only an unlock
+role (order-*) included. A template meant for everyone says so with its
+roles; none is never the default.
+
+The orderRoles rule is covered by tests/lint/test_template_xr.py.
 
 Usage:
   template-xr.py <module-dir>...
@@ -36,7 +43,8 @@ import yaml
 SOURCE_PATH = "stuttgart-things.com/source-path"
 TEMPLATE_GLOB = "*.yaml"  # the CI step's hashFiles uses the same pattern
 
-# ClaimTemplates an order service lists by kind: spec.xr is mandatory.
+# ClaimTemplates an order service lists by kind: spec.xr and orderRoles are
+# mandatory.
 REQUIRED = {
     "native-vm-labda-vsphere",
     "native-vm-labul-proxmox",
@@ -69,6 +77,16 @@ def rendered_xr(stream):
     return first
 
 
+def order_roles_problem(tmpl):
+    """Why a REQUIRED template's spec.orderRoles is not acceptable, or None."""
+    roles = (tmpl.get("spec") or {}).get("orderRoles")
+    if not roles:
+        return "spec.orderRoles is required for this template (without it every authenticated caller may order it)"
+    if not isinstance(roles, list) or not all(isinstance(r, str) and r.strip() for r in roles):
+        return f"spec.orderRoles must be a list of role names, got {roles!r}"
+    return None
+
+
 def check(module):
     module = Path(module)
     fails, checked = [], 0
@@ -76,9 +94,16 @@ def check(module):
         tmpl = yaml.safe_load(f.read_text())
         if not isinstance(tmpl, dict) or tmpl.get("kind") != "ClaimTemplate":
             continue
+        required = (tmpl.get("metadata") or {}).get("name") in REQUIRED
+        if required:
+            why = order_roles_problem(tmpl)
+            if why:
+                fails.append(f"{f}: {why}")
+            else:
+                print(f"  ✓ {f.name}: orderRoles {tmpl['spec']['orderRoles']}")
         want = (tmpl.get("spec") or {}).get("xr")
         if not want:
-            if (tmpl.get("metadata") or {}).get("name") in REQUIRED:
+            if required:
                 fails.append(f"{f}: spec.xr is required for this template")
                 continue
             print(f"  - {f.name}: no spec.xr, skipped")

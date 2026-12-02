@@ -11,7 +11,7 @@ metadata:
 spec:
   type: volumeclaim
   source: oci://ghcr.io/stuttgart-things/claim-xplane-volumeclaim
-  tag: 0.1.5
+  tag: 0.1.6
   # The XR every render of this template is (claim-machinery-api: spec.xr).
   # Clients read the kind from it before rendering; claim-machinery-api
   # refuses a render that is anything else, and tests/lint/template-xr.py
@@ -19,6 +19,13 @@ spec:
   xr:
     apiVersion: resources.stuttgart-things.com/v1alpha1
     kind: VolumeClaim
+  # Platform team only: the form leaves the target cluster, namespace, size
+  # and storage class open (an in-cluster PVC in any namespace of the
+  # management cluster), and there is no use case for developers yet.
+  # Admins (AUTH_ADMIN_ROLES) may order anyway. Without orderRoles every
+  # authenticated caller could order it, unlock roles included.
+  orderRoles:
+    - backstage-platform
   parameters:
     # Template selector
     - name: templateName
