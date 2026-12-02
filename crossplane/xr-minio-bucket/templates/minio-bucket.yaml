@@ -18,7 +18,7 @@ metadata:
 spec:
   type: xr-minio-bucket
   source: oci://ghcr.io/stuttgart-things/xr-minio-bucket
-  tag: 0.2.1
+  tag: 0.2.2
   # The XR every render of this template is (claim-machinery-api: spec.xr).
   # Clients read the kind from it before rendering; claim-machinery-api
   # refuses a render that is anything else, and tests/lint/template-xr.py
@@ -28,10 +28,11 @@ spec:
     kind: MinioBucket
   # Platform team (stuttgart-things#4822), plus the unlock role order-bucket
   # for an automated release gate on the staging cluster, held by a machine
-  # identity only and narrowed by the profile below. Admins
-  # (AUTH_ADMIN_ROLES) may order anyway.
+  # identity only, and developers -- both narrowed by the profiles below.
+  # Admins (AUTH_ADMIN_ROLES) may order anyway.
   orderRoles:
     - backstage-platform
+    - backstage-developer
     - order-bucket
   # First match wins; a caller whose roles no profile names (the platform
   # team) and admins get the full template (claim-machinery-api#154).
@@ -53,6 +54,30 @@ spec:
         secret_namespace: {hidden: true}
         region: {hidden: true}
         source_path: {pattern: '^clusters/labul/proxmox/machinery-dev-orders-xrs/kargo-verify-[a-z0-9-]+\.yaml$'}
+        order_id: {pattern: '^ord-[0-9a-f]{12}$'}
+    # Developers: a bucket dev-<name> on the LabUL MinIO from the lab's
+    # factory, removed by its teardown when empty (DeleteIfEmpty), with the
+    # default writer user and key Secret. The prefix keeps developer buckets
+    # apart from platform buckets, users and key Secrets as long as platform
+    # orders avoid dev- (the platform team is not limited by it); between
+    # developers the order service refuses a name that is taken (order file).
+    # A caller holding both backstage-platform and backstage-developer gets
+    # this profile unless backstage-platform is an admin role
+    # (AUTH_ADMIN_ROLES: admins get no profile).
+    # The keys stay on the management cluster for now: getting them to a
+    # developer is a separate topic (bucket access per OIDC, not a profile).
+    # Values the order service sets are limited by enum or pattern only.
+    - roles: [backstage-developer]
+      parameters:
+        name: {pattern: '^dev-[a-z0-9-]{0,45}[a-z0-9]$'}
+        management_cluster: {enum: [machinery-labul], default: machinery-labul}
+        provider_config: {enum: [minio], default: minio}
+        deletion_policy: {enum: [DeleteIfEmpty], default: DeleteIfEmpty}
+        user: {hidden: true}
+        access_name: {hidden: true}
+        secret_namespace: {hidden: true}
+        region: {hidden: true}
+        source_path: {pattern: '^clusters/labul/proxmox/machinery-labul-orders-xrs/dev-[a-z0-9-]+\.yaml$'}
         order_id: {pattern: '^ord-[0-9a-f]{12}$'}
   parameters:
     - name: name
