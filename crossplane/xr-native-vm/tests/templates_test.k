@@ -31,6 +31,7 @@ test_template_xr = lambda {
 
 # no profile may widen or re-open templateName
 test_profiles_leave_template_name = lambda {
-    _bad = ["${n}: ${pr.roles}" for n in _LAB_TEMPLATES for pr in (_labTemplate(n).spec.profiles or []) if "templateName" in pr.parameters]
+    _bad = ["${n}: ${pr.roles}" for n in _LAB_TEMPLATES for pr in (_labTemplate(n).spec.profiles or []) if "templateName" in (pr.parameters or {})]
     assert not _bad, "a profile limits templateName: ${_bad}"
 }
+

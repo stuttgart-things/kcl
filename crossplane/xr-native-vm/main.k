@@ -68,7 +68,10 @@ _list = lambda k: str -> any {
 }
 
 # ---- what is ordered --------------------------------------------------------
-_lab = _str2("lab", "templateName", "labul-proxmox")
+# templateName first: the ClaimTemplates pin it to their lab (a one-value
+# enum), so an extra `lab` must not switch the kind behind it. `lab` stays for
+# direct `kcl run` callers that send only it.
+_lab = _str2("templateName", "lab", "labul-proxmox")
 assert _lab in ["labda-vsphere", "labul-proxmox"], "lab must be labda-vsphere or labul-proxmox, got ${_lab}"
 _vsphere = _lab == "labda-vsphere"
 _labShort = "labda" if _vsphere else "labul"

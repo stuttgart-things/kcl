@@ -15,6 +15,14 @@ object (claim-machinery-api's rule) -- with spec.xr.
 A template that names one hidden parameter value per lab (e.g. templateName
 with a one-value enum) is rendered with that value, the default.
 
+Not covered (none of the checked templates needs it): parameters without a
+default are left out (claim-machinery-api would send an empty value), values
+are quoted by their YAML type rather than the declared type, and default
+references ({{.x}}) or valueFrom are not resolved.
+
+REQUIRED lists the templates that must declare spec.xr: dropping it there
+fails instead of being skipped.
+
 Usage:
   template-xr.py <module-dir>...
 """
@@ -26,6 +34,15 @@ from pathlib import Path
 import yaml
 
 SOURCE_PATH = "stuttgart-things.com/source-path"
+TEMPLATE_GLOB = "*.yaml"  # the CI step's hashFiles uses the same pattern
+
+# ClaimTemplates an order service lists by kind: spec.xr is mandatory.
+REQUIRED = {
+    "native-vm-labda-vsphere",
+    "native-vm-labul-proxmox",
+    "minio-bucket",
+    "volumeclaim",
+}
 
 
 def literal(v):
@@ -55,12 +72,15 @@ def rendered_xr(stream):
 def check(module):
     module = Path(module)
     fails, checked = [], 0
-    for f in sorted((module / "templates").glob("*.y*ml")):
+    for f in sorted((module / "templates").glob(TEMPLATE_GLOB)):
         tmpl = yaml.safe_load(f.read_text())
         if not isinstance(tmpl, dict) or tmpl.get("kind") != "ClaimTemplate":
             continue
         want = (tmpl.get("spec") or {}).get("xr")
         if not want:
+            if (tmpl.get("metadata") or {}).get("name") in REQUIRED:
+                fails.append(f"{f}: spec.xr is required for this template")
+                continue
             print(f"  - {f.name}: no spec.xr, skipped")
             continue
         args = ["kcl", "run", "--quiet", "."]
