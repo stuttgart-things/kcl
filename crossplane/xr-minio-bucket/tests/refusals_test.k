@@ -46,4 +46,12 @@ test_accepts_the_allowed = lambda {
     assert not _refused({name = "bk1"})
     assert not _refused({name = "bk1", deletion_policy = "DeleteIfEmpty", provider_config = "minio"})
     assert not _refused({name = "bk1", management_cluster = "machinery-labul", provider_config = "minio"})
+    assert not _refused({name = "bk1", management_cluster = "machinery-dev", provider_config = "minio", deletion_policy = "DeleteIfEmpty"})
+}
+
+# The staging cluster has only the LabUL MinIO, and its own orders directory.
+test_machinery_dev = lambda {
+    assert _refused({name = "bk1", management_cluster = "machinery-dev", provider_config = "minio-labda"})
+    _got = render.render({name = "bk1", management_cluster = "machinery-dev", provider_config = "minio"})
+    assert _got[0].metadata.annotations["stuttgart-things.com/source-path"] == "clusters/labul/proxmox/machinery-dev-orders-xrs/minio-bk1.yaml", "${_got[0].metadata.annotations}"
 }
