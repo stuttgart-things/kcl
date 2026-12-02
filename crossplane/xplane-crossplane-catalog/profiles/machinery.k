@@ -66,8 +66,8 @@ import ..schema as s
 # oidc-test1, from machinery-dev); minio v0.1.0 -> v0.1.2 (status.share
 # renders [] instead of null, #577). No new dependsOn floor.
 #
-# 0.41.0 (2026-12-02, crossplane-configurations#578/#579): minio v0.1.2 ->
-# v0.2.0 -- spec.objectLock (locked bucket, created by an OpenTofu Workspace)
+# 0.41.0 (2026-12-02, crossplane-configurations#578/#579/#580): minio v0.1.2 ->
+# v0.2.1 -- spec.objectLock (locked bucket, created by an OpenTofu Workspace)
 # and spec.versioning (minio_s3_bucket_versioning via a Workspace). New
 # dependsOn provider-opentofu >=v1.0.3, already in this profile (v1.1.6).
 machinery: s.Profile = {
@@ -790,7 +790,7 @@ machinery: s.Profile = {
         s.Package {
             kind = "Configuration"
             name = "stuttgart-things-crossplane-configurations-minio"
-            package = "ghcr.io/stuttgart-things/crossplane-configurations/minio:v0.2.0"
+            package = "ghcr.io/stuttgart-things/crossplane-configurations/minio:v0.2.1"
         }
         # zitadel-oidc-client (crossplane-configurations#575/#576): one ZITADEL
         # OIDC app per XR, client ID + secret to Vault -- e.g. the Argo CD login
