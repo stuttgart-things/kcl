@@ -58,8 +58,12 @@ spec:
     # Developers: a bucket dev-<name> on the LabUL MinIO from the lab's
     # factory, removed by its teardown when empty (DeleteIfEmpty), with the
     # default writer user and key Secret. The prefix keeps developer buckets
-    # apart from every platform bucket, user and key Secret; between
+    # apart from platform buckets, users and key Secrets as long as platform
+    # orders avoid dev- (the platform team is not limited by it); between
     # developers the order service refuses a name that is taken (order file).
+    # A caller holding both backstage-platform and backstage-developer gets
+    # this profile unless backstage-platform is an admin role
+    # (AUTH_ADMIN_ROLES: admins get no profile).
     # The keys stay on the management cluster for now: getting them to a
     # developer is a separate topic (bucket access per OIDC, not a profile).
     # Values the order service sets are limited by enum or pattern only.
