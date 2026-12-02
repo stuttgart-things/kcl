@@ -15,7 +15,14 @@ metadata:
 spec:
   type: xr-native-vm
   source: oci://ghcr.io/stuttgart-things/xr-native-vm
-  tag: 0.5.1
+  tag: 0.5.2
+  # The XR every render of this template is (claim-machinery-api: spec.xr).
+  # Clients read the kind from it before rendering; claim-machinery-api
+  # refuses a render that is anything else, and tests/lint/template-xr.py
+  # renders the template in CI to check it.
+  xr:
+    apiVersion: resources.stuttgart-things.com/v1alpha1
+    kind: NativeVsphereVM
   # LOCKED while LabDA has no vCenter access (stuttgart-things#5038): only the
   # admin role may order (claim-machinery-api AUTH_ADMIN_ROLES =
   # backstage-platform on machinery and machinery-labul; admins pass any
@@ -37,6 +44,11 @@ spec:
       type: string
       default: labda-vsphere
       hidden: true
+      # Exactly this lab: the lab decides the kind (and so spec.xr). Hidden in
+      # the template, not fixed by a profile, so a value sent by anyone --
+      # admins too -- is checked against this enum (400), not replaced.
+      enum:
+        - labda-vsphere
 
     - name: name
       title: VM Name

@@ -18,7 +18,14 @@ metadata:
 spec:
   type: xr-minio-bucket
   source: oci://ghcr.io/stuttgart-things/xr-minio-bucket
-  tag: 0.2.0
+  tag: 0.2.1
+  # The XR every render of this template is (claim-machinery-api: spec.xr).
+  # Clients read the kind from it before rendering; claim-machinery-api
+  # refuses a render that is anything else, and tests/lint/template-xr.py
+  # renders the template in CI to check it.
+  xr:
+    apiVersion: storage.stuttgart-things.com/v1alpha1
+    kind: MinioBucket
   # Platform team (stuttgart-things#4822), plus the unlock role order-bucket
   # for an automated release gate on the staging cluster, held by a machine
   # identity only and narrowed by the profile below. Admins

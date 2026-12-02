@@ -11,7 +11,14 @@ metadata:
 spec:
   type: volumeclaim
   source: oci://ghcr.io/stuttgart-things/claim-xplane-volumeclaim
-  tag: 0.1.4
+  tag: 0.1.5
+  # The XR every render of this template is (claim-machinery-api: spec.xr).
+  # Clients read the kind from it before rendering; claim-machinery-api
+  # refuses a render that is anything else, and tests/lint/template-xr.py
+  # renders the template in CI to check it.
+  xr:
+    apiVersion: resources.stuttgart-things.com/v1alpha1
+    kind: VolumeClaim
   parameters:
     # Template selector
     - name: templateName
