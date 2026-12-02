@@ -67,8 +67,11 @@ test_platform_unprofiled = lambda {
     assert not _hit, "a profile covers the platform team: ${_hit}"
 }
 
-_check_values = lambda got: {str:}, want: {str:} -> [str] {
-    ["keys: ${sorted([k for k in got])}"] if sorted([k for k in got]) != sorted([k for k in want]) else ["${k}: ${got[k]} != ${v}" for k, v in want if got[k] != v]
+_check_values = lambda got, want {
+    _extra = [k for k in got if k not in want]
+    _missing = [k for k in want if k not in got]
+    _diff = ["${k}: ${got[k]} != ${v}" for k, v in want if k in got and got[k] != v]
+    ["extra: ${_extra}" for _ in [1] if _extra] + ["missing: ${_missing}" for _ in [1] if _missing] + _diff
 }
 
 test_profile_values = lambda {
