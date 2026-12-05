@@ -276,6 +276,7 @@ The storage choice is `storage-openebs` or, since 0.27.1 (catalog 0.13.0),
 | `auto-project: true` — without it no AppProject exists and every AppSet refuses its Applications (0.15.1, found on rancher-join-test6) | `rancher.argocd.register` |
 | `clusterbook…/vault-server`, `…/wildcard-issuer-name`, `network-platform/cert-manager-vault-pki: false` | `platform.vaultIssuer` (enabled, and `platformEnabled`) |
 | `external-secrets…/kv-mounts`, `security-platform/external-secrets-stores: true` | `spec.secretStores` |
+| `security-platform/oidc-rbac: true` — ClusterRoleBindings for the lab's ZITADEL roles (argocd `oidc-rbac-security`); the AppSet also needs `security-platform: true` from a profile (0.29.0) | `rancher.apiserverAuthentication.enabled` |
 | `observability-platform…/secrets-config: true`, `…/secret-store: vault-observability`, `…/alert-webhook-secret-key: _omni-pitcher` | `platform.clusterSecrets.enabled` **and** `observability` in `secretStores` |
 
 The opt-in gates are only ever derived: each asserts that a Vault role can read
