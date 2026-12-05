@@ -1,9 +1,9 @@
 [dependencies]
   [dependencies.xplane-cluster-catalog]
     name = "xplane-cluster-catalog"
-    full_name = "xplane-cluster-catalog_0.14.0"
-    version = "0.14.0"
-    sum = "UjZPpdKj0ROnd8yQLOH0adqXNPJNTp5czZ/MADRFruQ="
+    full_name = "xplane-cluster-catalog_0.15.0"
+    version = "0.15.0"
+    sum = "MXlFduDO41NHsiDwzkddwi2ArpLH9xdLW6TzCA6Mfd4="
     reg = "ghcr.io"
     repo = "stuttgart-things/xplane-cluster-catalog"
-    oci_tag = "0.14.0"
+    oci_tag = "0.15.0"
