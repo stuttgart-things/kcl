@@ -906,6 +906,7 @@ derivedArgocd = lambda spec: {str:any}, appArgocd: {str:any} = {}, env: {str:any
     assert len(_stores) == 0 or _viOn, "secretStores needs platform.vaultIssuer.enabled — the stores log in through the Vault Kubernetes auth the Platform creates"
 
     _register = ((spec?.rancher or {})?.argocd or {})?.register or False
+
     # rancher-cluster's apiserverAuthentication (stuttgart-things#5016 A3): the
     # kube-apiserver trusts the lab's ZITADEL, so the ZITADEL roles get their
     # ClusterRoleBindings (argocd oidc-rbac-security, opt-in). Without the
