@@ -582,7 +582,13 @@ machinery: s.Profile = {
             #            schreibt clusterscope/<cluster> in OpenBao. Ohne das
             #            Feld rendern alle Goldens unveraendert; dependsOn
             #            unveraendert.
-            package = "ghcr.io/stuttgart-things/crossplane-configurations/cluster:v0.17.0"
+            #   v0.17.1  xplane-cluster 0.28.1 (Katalog 0.15.0): Profil `argocd`,
+            #            ein eigenes Argo CD fuer Kargo-Stages
+            #            (stuttgart-things/stuttgart-things#5364), mit dem
+            #            AppSecretProfile argocd (Mount cicd). Goldens und
+            #            dependsOn unveraendert; das EnvironmentConfig braucht
+            #            vault.mounts.cicd (cluster-vault-labul hat es).
+            package = "ghcr.io/stuttgart-things/crossplane-configurations/cluster:v0.17.1"
             pulls = [
                 "platform"
                 "remote-cluster"
