@@ -465,7 +465,12 @@ machinery: s.Profile = {
             # v0.12.0: clusterSpec from the EnvironmentConfig
             # (crossplane-configurations#536), the floor of cluster >=v0.16.0.
             # Raise it together with cluster's dependsOn, never after.
-            package = "ghcr.io/stuttgart-things/crossplane-configurations/rancher-cluster:v0.12.0"
+            # v0.13.0: spec.apiserverAuthentication (opt-in) -- kube-apiserver
+            #          --authentication-config from the EnvironmentConfig via
+            #          machineSelectorFiles (crossplane-configurations#584,
+            #          stuttgart-things/stuttgart-things#5016 A3). Off renders
+            #          unchanged; cluster's dependsOn (>=v0.12.0) unchanged.
+            package = "ghcr.io/stuttgart-things/crossplane-configurations/rancher-cluster:v0.13.0"
         }
         s.Package {
             kind = "Configuration"
