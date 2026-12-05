@@ -2241,3 +2241,43 @@ test_alias_with_matching_nodes_is_the_alias = lambda {
     _o = _haOrder | {nodes = 3}
     assert l.extraNodeChild("app-1", "default", _o, l.orderShape(_o), 2, "s") == l.extraNodeChild("app-1", "default", _haOrder, l.orderShape(_haOrder), 2, "s")
 }
+
+# apiserverAuthentication on -> the ZITADEL roles get their bindings (0.29.0,
+# stuttgart-things#5016; labul-stack-test2 logged in and could do nothing).
+test_apiserver_authentication_derives_oidc_rbac = lambda {
+    _s = {
+        clusterName = "c-authn"
+        profiles = ["security"]
+        rancher = {
+            argocd = {register = True}
+            apiserverAuthentication = {enabled = True}
+        }
+    }
+    _b = l.argocdBlock(_s)
+    assert _b.labels["security-platform/oidc-rbac"] == "true"
+    assert _b.labels["security-platform"] == "true"
+}
+
+test_no_oidc_rbac_without_apiserver_authentication = lambda {
+    assert "security-platform/oidc-rbac" not in l.argocdBlock(_rancherStack).labels
+    _off = {
+        clusterName = "c-off"
+        rancher = {
+            argocd = {register = True}
+            apiserverAuthentication = {enabled = False}
+        }
+    }
+    assert "security-platform/oidc-rbac" not in l.argocdBlock(_off).labels
+}
+
+# The order still wins: an explicit "false" keeps the bindings off.
+test_order_can_switch_oidc_rbac_off = lambda {
+    _s = {
+        clusterName = "c-authn-off"
+        rancher = {
+            argocd = {register = True, labels = {"security-platform/oidc-rbac" = "false"}}
+            apiserverAuthentication = {enabled = True}
+        }
+    }
+    assert l.argocdBlock(_s).labels["security-platform/oidc-rbac"] == "false"
+}
