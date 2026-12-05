@@ -2281,3 +2281,30 @@ test_order_can_switch_oidc_rbac_off = lambda {
     }
     assert l.argocdBlock(_s).labels["security-platform/oidc-rbac"] == "false"
 }
+
+# --- LabUL: own mounts on the issuer's Vault through a CPC of their own
+# (stuttgart-things#5016 A2). The eso auth stays local -- no
+# vaultProviderConfigRef, so no foreign VaultK8sAuth and nothing for an
+# existing order to adopt -- and only the mount + policy name the CPC.
+_labulOwnEnv = {vault = _labulEnv.vault | {
+    eso = {mountProviderConfigName = "vault-cluster-eso", ownMount = True}
+}}
+
+test_labul_own_mount_keeps_the_eso_auth_local = lambda {
+    _o = _rancherOrder | {secretStores = ["own"]}
+    _eso = [a for a in l.platformChild("c7", "default", _o, "", _labulOwnEnv).spec.vaultIssuer.additionalAuths if a.name == "eso"][0]
+    assert "vaultProviderConfigRef" not in _eso
+    assert "vaultAddr" not in _eso
+    assert _eso.ownKvMount == True
+    assert _eso.ownKvProviderConfigRef == "vault-cluster-eso"
+    # same Vault as the issuer: no second address for the stores
+    assert "external-secrets.stuttgart-things.com/vault-server" not in l.argocdBlock(_o, {}, _labulOwnEnv).annotations
+}
+
+# An order WITHOUT `own` (apps-dev) renders exactly as before the env change.
+test_labul_mount_provider_config_leaves_other_orders_alone = lambda {
+    _eso = [a for a in l.platformChild("c7", "default", _rancherOrder, "", _labulOwnEnv).spec.vaultIssuer.additionalAuths if a.name == "eso"][0]
+    _before = [a for a in l.platformChild("c7", "default", _rancherOrder, "", _labulEnv).spec.vaultIssuer.additionalAuths if a.name == "eso"][0]
+    assert _eso == _before
+    assert "ownKvProviderConfigRef" not in _eso
+}

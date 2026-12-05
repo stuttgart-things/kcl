@@ -257,6 +257,8 @@ vault:
 
 and the order asks for its own store with `secretStores: [own]`. The derived `eso` auth then carries `vaultProviderConfigRef`/`vaultAddr` (xplane-platform ≥ 0.26.0 gives it a VaultK8sAuth of its own) and `ownKvMount: true` (the Platform composes the mount `<cluster>` and `xp-<cluster>-eso-own`); `kv-mounts` names `<cluster>`, and `external-secrets.stuttgart-things.com/vault-server` tells the stores AppSet where to log in. `own` needs `vault.eso.ownMount`, and `providerConfigName` needs `vaultAddr` — render errors otherwise. It mixes with mapped stores. An environment without `vault.eso` renders exactly as before.
 
+**Own mounts on the issuer's Vault** (LabUL, stuttgart-things#5016 A2): `vault.eso: {ownMount: true, mountProviderConfigName: vault-cluster-eso}` without `providerConfigName`. The `eso` auth then stays **local** — no `vaultProviderConfigRef`, so no VaultK8sAuth of its own and nothing for an existing order to adopt — and carries `ownKvProviderConfigRef` (xplane-platform ≥ 0.27.0): only the mount `<cluster>` and `xp-<cluster>-eso-own` go through that provider config, whose AppRole may create mounts. Orders without `own` render exactly as before. `mountProviderConfigName` needs `ownMount`.
+
 ## Argo CD labels: profiles, derived facts, overrides (0.15.0)
 
 `rancher-join-test5` carried ~35 hand-written labels and annotations and needed
