@@ -406,7 +406,7 @@ _foreignVaultAuthXRs = [{
 } for pc, auths in _viForeign]
 
 # The cluster's own KV mount + its read policy, for every auth that asks.
-_viOwnKv = [r for a in (_viSpec?.additionalAuths or []) if a?.ownKvMount for r in l.ownKvResources(_name, _namespace, _shared?.clusterName or "", a?.vaultProviderConfigRef or _viVaultPcRef, a)]
+_viOwnKv = [r for a in (_viSpec?.additionalAuths or []) if a?.ownKvMount for r in l.ownKvResources(_name, _namespace, _shared?.clusterName or "", l.ownKvProviderConfig(a, _viVaultPcRef), a)]
 _viOwnKvKeys = [r.metadata.name for r in _viOwnKv]
 _authProblems = l.authProblems(_spec, _shared?.clusterName or "") if _vaultIssuerEnabled else []
 assert len(_authProblems) == 0, "vaultIssuer.additionalAuths — " + "; ".join(_authProblems)

@@ -993,3 +993,40 @@ test_own_kv_policy_reads_the_whole_mount_only = lambda {
     assert "create" not in _p.spec.forProvider.policy
     assert "delete" not in _p.spec.forProvider.policy
 }
+
+# --- own mount through a provider config of its own (stuttgart-things#5016 A2)
+# LabUL: the eso auth stays LOCAL on the issuer's Vault (no foreign
+# VaultK8sAuth, nothing to adopt for existing orders); only the mount and its
+# policy go through the CPC that may create mounts.
+test_own_kv_provider_config_wins_over_the_auths = lambda {
+    assert l.ownKvProviderConfig({name = "eso", ownKvMount = True, ownKvProviderConfigRef = "vault-cluster-eso"}, "vault") == "vault-cluster-eso"
+    assert l.ownKvProviderConfig({name = "eso", ownKvMount = True, ownKvProviderConfigRef = "vault-cluster-eso", vaultProviderConfigRef = "openbao-labda"}, "vault") == "vault-cluster-eso"
+    # unchanged without it: the auth's provider config, then the issuer's
+    assert l.ownKvProviderConfig({name = "eso", vaultProviderConfigRef = "openbao-labda"}, "vault") == "openbao-labda"
+    assert l.ownKvProviderConfig({name = "eso"}, "vault") == "vault"
+}
+
+test_own_kv_provider_config_keeps_the_auth_local = lambda {
+    _s = {
+        vaultIssuer = {
+            enabled = True
+            authProvider = "provider-vault"
+            vaultProviderConfigRef = "vault"
+            additionalAuths = [{name = "eso", ownKvMount = True, ownKvProviderConfigRef = "vault-cluster-eso"}]
+        }
+    }
+    assert len(l.foreignAuths(_s)) == 0
+    assert [a.name for a in l.localAuths(_s)] == ["eso"]
+    assert l.authProblems(_s, "c1") == []
+    _r = l.ownKvResources("p1", "default", "c1", l.ownKvProviderConfig(_s.vaultIssuer.additionalAuths[0], "vault"), _s.vaultIssuer.additionalAuths[0])
+    assert _r[0].spec.providerConfigRef.name == "vault-cluster-eso"
+    assert _r[1].spec.providerConfigRef.name == "vault-cluster-eso"
+}
+
+test_own_kv_provider_config_needs_own_kv_mount = lambda {
+    _p = l.authProblems({
+        vaultIssuer = {authProvider = "provider-vault", additionalAuths = [{name = "eso", ownKvProviderConfigRef = "vault-cluster-eso"}]}
+    }, "c1")
+    assert len(_p) == 1
+    assert "without ownKvMount" in _p[0]
+}
