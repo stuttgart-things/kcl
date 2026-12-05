@@ -385,7 +385,7 @@ test_ansible_distributions_have_no_rancher_fields = lambda {
 
 # --- profiles ---------------------------------------------------------------
 test_profiles_registered = lambda {
-    assert c.profileNames == ["base", "harbor", "homerun2", "kargo", "network", "observability", "security", "storage-longhorn", "storage-openebs", "tabletennis", "workflows", "zot"]
+    assert c.profileNames == ["argocd", "base", "harbor", "homerun2", "kargo", "network", "observability", "security", "storage-longhorn", "storage-openebs", "tabletennis", "workflows", "zot"]
 }
 
 # Every profile turns its platform ON — a profile that only sets "false" labels
@@ -454,6 +454,7 @@ test_app_profiles_name_their_secret_declarations = lambda {
     assert c.getProfile("workflows").appSecrets == ["dapr-workflows"]
     assert c.getProfile("harbor").appSecrets == ["harbor"]
     assert c.getProfile("zot").appSecrets == ["zot"]
+    assert c.getProfile("argocd").appSecrets == ["argocd"]
     assert all n in ["base", "network", "observability", "security", "storage-longhorn", "storage-openebs"] {
         c.getProfile(n).appSecrets == []
     }
@@ -478,9 +479,9 @@ test_tabletennis_turns_on_cloudnative_pg = lambda {
 # them (and kargo) combine the same in any order: a "false" in one would undo
 # another's "true" under last-wins merging. What stays off is the order's call.
 test_cicd_component_profiles_only_switch_on = lambda {
-    _false = [n + ": " + k for n in ["workflows", "harbor", "zot"] for k, v in c.getProfile(n).labels if v != "true"]
+    _false = [n + ": " + k for n in ["workflows", "harbor", "zot", "argocd"] for k, v in c.getProfile(n).labels if v != "true"]
     assert len(_false) == 0, "cicd component profiles must only switch on: ${_false}"
-    assert all n in ["workflows", "harbor", "zot"] {
+    assert all n in ["workflows", "harbor", "zot", "argocd"] {
         c.getProfile(n).labels["cicd-platform"] == "true"
     }
 }

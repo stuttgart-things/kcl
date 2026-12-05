@@ -153,10 +153,11 @@ Named Argo CD label sets selecting app platforms (decision 6.2 in
 | `workflows` | `cicd-platform`; **on:** `dapr`, `kro`, `dapr-workflows`, `template-execution`, `cluster-build-watch` — the dapr workflow workers (#3796) | — · **appSecrets:** `dapr-workflows` |
 | `harbor` | `cicd-platform`; **on:** `harbor` | — · **appSecrets:** `harbor` |
 | `zot` | `cicd-platform`; **on:** `zot` | — · **appSecrets:** `zot` |
+| `argocd` | `cicd-platform`; **on:** `argocd` — a cluster's own Argo CD for Kargo stages (stuttgart-things#5364); issuer and root path are order annotations | — · **appSecrets:** `argocd` |
 | `homerun2` | `homerun2-platform` | — · **appSecrets:** `homerun2` |
 | `tabletennis` | `tabletennis-platform`; **on:** `storage-platform/cloudnative-pg` (schmetterpause's database; needs a storage profile for the umbrella) | — · **appSecrets:** `schmetterpause`, `zaehlwerk`, `tabletennis` |
 
-The cicd component profiles (`workflows`, `harbor`, `zot`) only switch ON — never a `"false"`. Profiles merge last-wins, so a `"false"` in one would undo another's `"true"` depending on the order. Which of `cicd-platform`'s opt-out components stay off is the **order's** to state: create-cluster-stack writes every `cicd-platform/*` gate explicitly into `spec.rancher.argocd.labels`, which wins over every profile; a hand-written order must do the same. `harbor` and `zot` are alternatives (one registry per cluster).
+The cicd component profiles (`workflows`, `harbor`, `zot`, `argocd`) only switch ON — never a `"false"`. Profiles merge last-wins, so a `"false"` in one would undo another's `"true"` depending on the order. Which of `cicd-platform`'s opt-out components stay off is the **order's** to state: create-cluster-stack writes every `cicd-platform/*` gate explicitly into `spec.rancher.argocd.labels`, which wins over every profile; a hand-written order must do the same. `harbor` and `zot` are alternatives (one registry per cluster).
 
 `storage-openebs` and `storage-longhorn` are alternatives, never both: each switches the other's class off, so an order naming both gets no StorageClass at all.
 

@@ -147,6 +147,24 @@ profileTable: {str:s.Profile} = {
         }
         appSecrets = ["zot"]
     }
+    # A cluster's OWN Argo CD next to the central one (stuttgart-things#5364):
+    # what Kargo's argocd-update needs in the cluster Kargo runs in. The
+    # central Argo CD keeps delivering the platform; the local one runs what
+    # its root Application points at (argocd cicd/argo-cd, opt-in AppSet).
+    # Only switches ON, like the other cicd component profiles. Login is
+    # ZITADEL only; the issuer and the root path are order annotations
+    # (environment-specific, so not here).
+    #
+    # appSecrets: argocd-secret's server.secretkey from cicd/<cluster>-argocd,
+    # and through it the cicd store + secrets-config gate. The OIDC client is a
+    # ZitadelOidcClient's own entry next to it.
+    argocd = s.Profile {
+        labels = {
+            "cicd-platform" = "true"
+            "cicd-platform/argocd" = "true"
+        }
+        appSecrets = ["argocd"]
+    }
     homerun2 = s.Profile {
         labels = {"homerun2-platform" = "true"}
         appSecrets = ["homerun2"]
