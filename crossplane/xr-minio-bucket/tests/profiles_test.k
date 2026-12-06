@@ -32,11 +32,11 @@ _LIMITS = {
 }
 
 _DEV_NAME = r"^dev-[a-z0-9-]{0,45}[a-z0-9]$"
-_DEV_PATH = r"^clusters/labul/proxmox/machinery-labul-orders-xrs/dev-[a-z0-9-]+\.yaml$"
+_DEV_PATH = r"^clusters/(labul/proxmox/machinery-labul|labda/vsphere/machinery)-orders-xrs/dev-[a-z0-9-]+\.yaml$"
 
 _DEV_LIMITS = {
     name = {pattern = _DEV_NAME}
-    management_cluster = {enum = ["machinery-labul"], default = "machinery-labul"}
+    management_cluster = {enum = ["machinery-labul", "machinery"], default = "machinery-labul"}
     provider_config = {enum = ["minio"], default = "minio"}
     deletion_policy = {enum = ["DeleteIfEmpty"], default = "DeleteIfEmpty"}
     user = {hidden = True}
@@ -92,7 +92,8 @@ test_profile_narrows = lambda {
     assert not _bad, "values outside the template: ${_bad}"
     _unknown = ["${pr.roles[0]}: ${k}" for pr in _profiles for k in pr.parameters if k not in _params]
     assert not _unknown, "not template parameters: ${_unknown}"
-    _when = ["${pr.roles[0]}" for pr in _profiles if pr.parameters.provider_config.enum[0] not in _params.provider_config.enumWhen.management_cluster[pr.parameters.management_cluster.enum[0]]]
+    # a cluster without an enumWhen entry allows every provider_config
+    _when = ["${pr.roles[0]}: ${c}" for pr in _profiles for c in pr.parameters.management_cluster.enum if c in _params.provider_config.enumWhen.management_cluster and pr.parameters.provider_config.enum[0] not in _params.provider_config.enumWhen.management_cluster[c]]
     assert not _when, "provider_config not allowed on the profile's cluster: ${_when}"
     _nodefault = ["${pr.roles[0]}: ${k}" for pr in _profiles for k, l in pr.parameters if l.hidden and _params[k].default in [None, Undefined]]
     assert not _nodefault, "hidden without a template default: ${_nodefault}"
@@ -134,8 +135,12 @@ test_developer_patterns = lambda {
     assert not regex.match("x-dev-abc", _DEV_NAME)
     assert not regex.match("dev-ABC", _DEV_NAME)
     assert regex.match("clusters/labul/proxmox/machinery-labul-orders-xrs/dev-abc.yaml", _DEV_PATH)
+    assert regex.match("clusters/labda/vsphere/machinery-orders-xrs/dev-abc.yaml", _DEV_PATH)
     assert not regex.match("clusters/labul/proxmox/machinery-dev-orders-xrs/dev-abc.yaml", _DEV_PATH)
-    assert not regex.match("clusters/labda/vsphere/machinery-orders-xrs/dev-abc.yaml", _DEV_PATH)
+    assert not regex.match("clusters/labul/proxmox/machinery-orders-xrs/dev-abc.yaml", _DEV_PATH)
+    assert not regex.match("clusters/labda/vsphere/machinery-labul-orders-xrs/dev-abc.yaml", _DEV_PATH)
     assert not regex.match("clusters/labul/proxmox/machinery-labul-orders-xrs/abc.yaml", _DEV_PATH)
+    assert not regex.match("clusters/labda/vsphere/machinery-orders-xrs/abc.yaml", _DEV_PATH)
+    assert not regex.match("clusters/labda/vsphere/machinery-orders-xrs/sub/dev-abc.yaml", _DEV_PATH)
     assert not regex.match("clusters/labul/proxmox/machinery-labul-orders-xrs/sub/dev-abc.yaml", _DEV_PATH)
 }
