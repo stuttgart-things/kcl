@@ -429,7 +429,13 @@ machinery: s.Profile = {
             # the OpenBao, crossplane-configurations#508 point 6). cluster
             # v0.14.0 dependsOn >=v0.9.0: an older XRD prunes the fields.
             # dependsOn unchanged.
-            package = "ghcr.io/stuttgart-things/crossplane-configurations/platform:v0.9.0"
+            #
+            # v0.10.0: additionalAuths[].ownKvProviderConfigRef -- the own KV
+            # mount and its policy through a provider config of their own
+            # (LabUL vault-cluster-eso, stuttgart-things#5016 A2), the auth
+            # stays local. xplane-platform 0.27.0. cluster v0.19.0 dependsOn
+            # >=v0.10.0. dependsOn unchanged.
+            package = "ghcr.io/stuttgart-things/crossplane-configurations/platform:v0.10.0"
             pulls = ["cni", "flux-init", "flux-apps", "ip-reservation", "vault-auth", "vault-k8s-auth", "vault-pki-secrets"]
         }
         s.Package {
@@ -599,7 +605,12 @@ machinery: s.Profile = {
             #            -> ClusterRoleBindings). Das Feld selbst setzt
             #            rancher-cluster >=v0.13.0 um (hier gepinnt). Goldens
             #            und dependsOn unveraendert.
-            package = "ghcr.io/stuttgart-things/crossplane-configurations/cluster:v0.18.0"
+            #   v0.19.0  xplane-cluster 0.30.0 (Katalog 0.45.0, #5016 A2):
+            #            vault.eso.mountProviderConfigName im Environment legt
+            #            den eigenen Mount + Policy fuer secretStores [own]
+            #            ueber diesen CPC an, die eso-Auth bleibt lokal.
+            #            dependsOn platform >=v0.10.0 (oben gepinnt).
+            package = "ghcr.io/stuttgart-things/crossplane-configurations/cluster:v0.19.0"
             pulls = [
                 "platform"
                 "remote-cluster"
