@@ -507,6 +507,38 @@ The base-OS stage sets `vm_hostname` by default; on Proxmox that is what actuall
 
 It needs **`sthings-baseos >= 26.5.695`**. On an older collection set the var is **silently ignored** — the guest keeps the template's hostname and nothing reports an error. `ansible.setHostname: false` turns it off, so a fleet still on an older pin can make that explicit rather than wonder why the hostname is unset.
 
+## kube-apiserver OIDC on the ansible path (0.32.0)
+
+`spec.ansible.apiserverAuthentication.enabled` (default off) is the ansible
+path's counterpart of rancher-cluster's `spec.apiserverAuthentication`
+(stuttgart-things#5016 A3). The distribution run gets the lab's
+`AuthenticationConfiguration` as `rke2_authentication_config` in its
+**`varsFile`** (base64 YAML, deep-merged over the `key+-value` vars by the
+Tekton task). `sthings.rke.rke2_cluster` checks that the node reaches and
+trusts each issuer, writes `/etc/rancher/rke2/authn/authentication-config.yaml`
+and adds `kube-apiserver-arg: authentication-config=…`.
+
+The file comes from the **cluster EnvironmentConfig**, key
+`apiserverAuthenticationConfig`, which is the same key and the same lab file as
+the rancher environment. The order only switches it on. Render-time refusals:
+
+| Refused | Why |
+|---|---|
+| distribution not `rke2` | the k3s play writes no authentication config |
+| no `apiserverAuthenticationConfig` in the environment | nothing to write |
+| `{{` / `{%` in the file | ansible templates every var; Jinja in this dict turned it into a string and kept machinery-dev's apiserver down for 25 min (#4878) |
+| apiVersion not served by the stack's rke2 version (`v1` from 1.34, else `v1beta1`; `rke2_k8s_version` from the catalog or `extraVars`) | the apiserver would not start |
+| no `sthings-rke` >= 26.1124.1555 in the distribution stage's `extraCollections` | older roles lack the issuer check; the working image's bundled collection is not readable off the order |
+
+**Build time only.** A finished distribution run is sealed, so switching it on
+for a live stack changes nothing until `runIDs.distribution` re-runs the play
+against the live node, which restarts rke2-server.
+
+**No RBAC from here.** The ansible path does not register the cluster in
+Argo CD (only the rancher path does, through `rancher.argocd`). The
+`security-platform/oidc-rbac` label therefore comes with whatever registers the
+cluster. Without it, a login authenticates and may do nothing.
+
 ## The API endpoint is derived, not copied
 
 Every `Platform` in the fleet states `vaultIssuer.kubernetesHost` by hand today — a copied node IP such as `https://10.31.102.108:6443`. It goes stale the moment the machine is rebuilt, and nothing notices until an issuer stops working.

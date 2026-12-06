@@ -2,6 +2,7 @@
 # These import logic.k, not main.k — main.k reads option("params") and is
 # exercised by the Configuration's `crossplane render`, not here.
 import .logic as l
+import base64
 import xplane_cluster_catalog as cat
 import yaml
 
@@ -2393,4 +2394,78 @@ test_oidc_issuer_needs_the_environment = lambda {
     }
     assert "cicd-platform.stuttgart-things.com/argocd-oidc-issuer" not in l.argocdBlock(_s, {}, _labulEnv).annotations
     assert l.oidcIssuer(_labulEnv) == ""
+}
+
+# --- kube-apiserver OIDC on the ansible path (0.32.0, stuttgart-things#5016 A3)
+_authnCfg = """apiVersion: apiserver.config.k8s.io/v1
+kind: AuthenticationConfiguration
+jwt:
+  - issuer:
+      url: https://zitadel.example
+      audiences:
+        - "401025264810787341"
+      audienceMatchPolicy: MatchAny
+      certificateAuthority: |
+        -----BEGIN CERTIFICATE-----
+        MIIB
+        -----END CERTIFICATE-----
+    claimMappings:
+      username:
+        claim: email
+        prefix: "zitadel:"
+      groups:
+        expression: 'dyn(claims[?"urn:zitadel:iam:org:project:roles"].orValue({})).map(r, "zitadel:" + r)'
+"""
+_authnEnv = {apiserverAuthenticationConfig = _authnCfg}
+_rkeOk = "https://github.com/stuttgart-things/ansible/releases/download/sthings-rke-26.1124.1555/sthings-rke-26.1124.1555.tar.gz"
+_rkeOld = "https://github.com/stuttgart-things/ansible/releases/download/sthings-rke-26.1102.1521/sthings-rke-26.1102.1521.tar.gz"
+_authnStack = {
+    provider = "proxmox"
+    distribution = "rke2"
+    size = "medium"
+    clusterName = "r-authn"
+    ansible = {
+        extraCollections = [_rkeOk]
+        apiserverAuthentication = {enabled = True}
+    }
+}
+
+test_ansible_authn_off_leaves_the_run_unchanged = lambda {
+    _s = {
+        provider = "proxmox"
+        distribution = "rke2"
+        size = "medium"
+        clusterName = "r-authn"
+        ansible = {extraCollections = [_rkeOk]}
+    }
+    assert not l.apiserverAuthnOn(_s)
+    _r = l.distributionRun("c", "ns", _s, "10.0.0.1")
+    assert l.withApiserverAuthn(_r, _s, _authnEnv) == _r
+    assert "varsFile" not in l.withApiserverAuthn(_r, _s, {}).spec
+}
+
+# The document reaches the play as a dict, byte-for-byte the same data: the
+# CEL expression and the PEM survive yaml -> base64 -> yaml.
+test_ansible_authn_puts_the_lab_file_into_varsfile = lambda {
+    _r = l.withApiserverAuthn(l.distributionRun("c", "ns", _authnStack, "10.0.0.1"), _authnStack, _authnEnv)
+    _v = yaml.decode(base64.decode(_r.spec.varsFile))
+    assert _v.rke2_authentication_config == yaml.decode(_authnCfg)
+    assert _v.rke2_authentication_config.jwt[0].claimMappings.groups.expression.startswith("dyn(claims[")
+    # the key+-value vars are untouched
+    assert "rke2_k8s_version+-1.35.1" in _r.spec.ansibleVarsFile
+}
+
+test_ansible_authn_rke_version_gate = lambda {
+    assert l.rkeAuthnVersionOk([_rkeOk])
+    assert l.rkeAuthnVersionOk(["x/sthings-rke-26.1201.900.tar.gz", "y/sthings-baseos-26.1.1.tar.gz"])
+    assert l.rkeAuthnVersionOk(["x/sthings-rke-27.101.1.tar.gz"])
+    assert not l.rkeAuthnVersionOk([_rkeOld])
+    assert not l.rkeAuthnVersionOk([])
+    assert not l.rkeAuthnVersionOk(["y/sthings-baseos-26.1201.1.tar.gz"])
+}
+
+test_ansible_authn_effective_version_follows_extra_vars = lambda {
+    assert l.effectiveDistVar(_authnStack, "rke2_k8s_version") == "1.35.1"
+    _s = _authnStack | {ansible = _authnStack.ansible | {extraVars = ["rke2_k8s_version+-1.33.4"]}}
+    assert l.effectiveDistVar(_s, "rke2_k8s_version") == "1.33.4"
 }
