@@ -310,7 +310,7 @@ _sealed = lambda run: {str:any}, stage: str -> bool {
     _done and (run?.spec?.pipelineRunName or "") == _desiredRunName(stage)
 }
 
-_distChild = _reemit(_distRun, "distribution") if (len(_distObs) > 0 and (_vmIP == "" or _sealed(_distRun, "distribution"))) else l.distributionRun(_name, _ns, _spec, _vmIP)
+_distChild = _reemit(_distRun, "distribution") if (len(_distObs) > 0 and (_vmIP == "" or _sealed(_distRun, "distribution"))) else l.withApiserverAuthn(l.distributionRun(_name, _ns, _spec, _vmIP), _spec, _env)
 _kcChild = _reemit(_kcRun, "kubeconfig") if (len(_kcObs) > 0 and (_kcIP == "" or _sealed(_kcRun, "kubeconfig"))) else l.kubeconfigRun(_name, _ns, _specKc, _kcIP)
 _joinChild = _reemit(_joinRun, "join") if (len(_joinObs) > 0 and (_vmIP == "" or _sealed(_joinRun, "join"))) else l.joinRun(_name, _ns, _spec, _vmIP, _nodeCommandSecret)
 

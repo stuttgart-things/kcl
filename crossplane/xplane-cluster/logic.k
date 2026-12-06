@@ -19,6 +19,7 @@ deleted, recreated AnsibleRun re-runs its play against a live machine.
 
 import xplane_cluster_catalog as cat
 import yaml
+import base64
 
 # --- small helpers ---------------------------------------------------------
 
@@ -330,6 +331,70 @@ distributionRun = lambda name: str, ns: str, spec: {str:any}, ip: str -> {str:an
     _dist = cat.getDistribution(spec?.distribution or "k3s")
     _vars = renderVars(_dist.vars) + clusterNameVars(spec?.distribution or "k3s", _cluster) + (stageAnsible(spec, "distribution")?.extraVars or [])
     _ansibleRun(name, ns, "distribution", spec, _dist.playbooks, _vars, renderInventory(_dist.inventoryGroups, ip), "", "")
+}
+
+# --- kube-apiserver OIDC on the ansible path (0.32.0, stuttgart-things#5016 A3)
+# The rancher path hands the lab's AuthenticationConfiguration to Rancher
+# (rancher-cluster spec.apiserverAuthentication). Here the distribution play
+# writes it: sthings.rke.rke2_cluster takes it as the DICT
+# rke2_authentication_config, writes it to /etc/rancher/rke2/authn/ and adds
+# kube-apiserver-arg authentication-config= (deploy-configure-rke #56).
+#
+# It goes in through the AnsibleRun's `varsFile` (base64 YAML, deep-merged over
+# the key+-value vars by the Tekton task), not as a key+-value string: those are
+# flat strings, the config is a nested document. The file comes from the
+# cluster EnvironmentConfig (`apiserverAuthenticationConfig`, the same key and
+# the same lab file as the rancher environment), never from the order.
+#
+# Refused at render time rather than discovered on the node:
+#   - not rke2: the k3s path of the role has no authentication config;
+#   - Jinja in the file: ansible templates every var, and a `{{` inside this
+#     dict is what turned it into a string and kept machinery-dev's apiserver
+#     down for 25 minutes (#4878);
+#   - an apiVersion the stack's kube-apiserver does not serve (v1 from 1.34);
+#   - sthings-rke older than 26.1124.1555 (the issuer check before the file
+#     goes live) or not pinned at all: the working image's bundled collection is
+#     not a version anyone can read off the order.
+APISERVER_AUTHN_MIN_RKE = [26, 1124, 1555]
+
+apiserverAuthnOn = lambda spec: {str:any} -> bool {
+    ((spec?.ansible or {})?.apiserverAuthentication or {})?.enabled or False
+}
+
+# The last `key+-value` wins, as in the vars file the task writes.
+effectiveDistVar = lambda spec: {str:any}, key: str -> str {
+    _base = str(cat.getDistribution(spec?.distribution or "k3s").vars[key] or "")
+    _over = [v[len(key) + 2:] for v in (stageAnsible(spec, "distribution")?.extraVars or []) if v.startswith(key + "+-")]
+    _over[-1] if _over else _base
+}
+
+rkeAuthnVersionOk = lambda collections: [str] -> bool {
+    _names = [c.split("/")[-1] for c in collections]
+    _found = [[int(x) for x in n[len("sthings-rke-"):-len(".tar.gz")].split(".")] for n in _names if n.startswith("sthings-rke-") and n.endswith(".tar.gz")]
+    len(_found) > 0 and all v in _found {
+        v[0] > APISERVER_AUTHN_MIN_RKE[0] or (v[0] == APISERVER_AUTHN_MIN_RKE[0] and (v[1] > APISERVER_AUTHN_MIN_RKE[1] or (v[1] == APISERVER_AUTHN_MIN_RKE[1] and v[2] >= APISERVER_AUTHN_MIN_RKE[2])))
+    }
+}
+
+apiserverAuthnVarsFile = lambda spec: {str:any}, env: {str:any} -> str {
+    _dist = spec?.distribution or "k3s"
+    assert _dist == "rke2", "ansible.apiserverAuthentication needs distribution rke2 (the k3s play writes no authentication config); got {}".format(_dist)
+    _raw = str(env?.apiserverAuthenticationConfig or "")
+    assert _raw, "ansible.apiserverAuthentication is set, but the cluster EnvironmentConfig has no apiserverAuthenticationConfig"
+    assert "{{" not in _raw and "{%" not in _raw, "apiserverAuthenticationConfig contains Jinja; ansible would template it (#4878)"
+    _doc = yaml.decode(_raw)
+    assert _doc?.kind == "AuthenticationConfiguration", "apiserverAuthenticationConfig is not an AuthenticationConfiguration"
+    _minor = int((effectiveDistVar(spec, "rke2_k8s_version").lstrip("v").split(".") + ["0", "0"])[1])
+    _api = "apiserver.config.k8s.io/v1" if _minor >= 34 else "apiserver.config.k8s.io/v1beta1"
+    assert _doc?.apiVersion == _api, "apiserverAuthenticationConfig is {}, but rke2 1.{} serves {}".format(_doc?.apiVersion, _minor, _api)
+    assert rkeAuthnVersionOk(stageAnsible(spec, "distribution")?.extraCollections or []), "ansible.apiserverAuthentication needs sthings-rke >= 26.1124.1555 pinned in ansible.extraCollections (or stages.distribution)"
+    base64.encode(yaml.encode({rke2_authentication_config = _doc}))
+}
+
+# Wraps distributionRun so its signature (and every render without the switch)
+# stays as it was.
+withApiserverAuthn = lambda run: {str:any}, spec: {str:any}, env: {str:any} -> {str:any} {
+    run | {spec = run.spec | {varsFile = apiserverAuthnVarsFile(spec, env)}} if apiserverAuthnOn(spec) else run
 }
 
 kubeconfigRun = lambda name: str, ns: str, spec: {str:any}, ip: str -> {str:any} {
