@@ -2431,7 +2431,14 @@ _authnStack = {
 }
 
 test_ansible_authn_off_leaves_the_run_unchanged = lambda {
-    _s = _authnStack | {ansible = {extraCollections = [_rkeOk]}}
+    _s = {
+        provider = "proxmox"
+        distribution = "rke2"
+        size = "medium"
+        clusterName = "r-authn"
+        ansible = {extraCollections = [_rkeOk]}
+    }
+    assert not l.apiserverAuthnOn(_s)
     _r = l.distributionRun("c", "ns", _s, "10.0.0.1")
     assert l.withApiserverAuthn(_r, _s, _authnEnv) == _r
     assert "varsFile" not in l.withApiserverAuthn(_r, _s, {}).spec

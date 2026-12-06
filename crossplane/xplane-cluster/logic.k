@@ -364,13 +364,13 @@ apiserverAuthnOn = lambda spec: {str:any} -> bool {
 # The last `key+-value` wins, as in the vars file the task writes.
 effectiveDistVar = lambda spec: {str:any}, key: str -> str {
     _base = str(cat.getDistribution(spec?.distribution or "k3s").vars[key] or "")
-    _over = [v[len(key) + 2:] for v in (stageAnsible(spec, "distribution")?.extraVars or []) if v.startswith(key + "+-")]
+    _over = [v[len(key) + 2::] for v in (stageAnsible(spec, "distribution")?.extraVars or []) if v.startswith(key + "+-")]
     _over[-1] if _over else _base
 }
 
 rkeAuthnVersionOk = lambda collections: [str] -> bool {
     _names = [c.split("/")[-1] for c in collections]
-    _found = [[int(x) for x in n[len("sthings-rke-"):-len(".tar.gz")].split(".")] for n in _names if n.startswith("sthings-rke-") and n.endswith(".tar.gz")]
+    _found = [[int(x) for x in n[len("sthings-rke-"):-len(".tar.gz"):].split(".")] for n in _names if n.startswith("sthings-rke-") and n.endswith(".tar.gz")]
     len(_found) > 0 and all v in _found {
         v[0] > APISERVER_AUTHN_MIN_RKE[0] or (v[0] == APISERVER_AUTHN_MIN_RKE[0] and (v[1] > APISERVER_AUTHN_MIN_RKE[1] or (v[1] == APISERVER_AUTHN_MIN_RKE[1] and v[2] >= APISERVER_AUTHN_MIN_RKE[2])))
     }
