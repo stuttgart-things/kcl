@@ -70,6 +70,12 @@ import ..schema as s
 # v0.2.1 -- spec.objectLock (locked bucket, created by an OpenTofu Workspace)
 # and spec.versioning (minio_s3_bucket_versioning via a Workspace). New
 # dependsOn provider-opentofu >=v1.0.3, already in this profile (v1.1.6).
+#
+# 0.48.0 (2026-12-06, stuttgart-things#5016 A4): zitadel-oidc-client v0.2.0 ->
+# v0.3.0 (spec.zitadel.orgId, crossplane-configurations#590) and cluster
+# v0.21.0 -> v0.22.0 (#591), which passes the environment's oidc.zitadel.orgId
+# to the client: the narrow ZITADEL key of machinery-labul may not list orgs.
+# cluster's new dependsOn floor zitadel-oidc-client >=v0.3.0 is the pin below.
 machinery: s.Profile = {
     crossplaneVersion = "2.4.2"
     packages = [
@@ -620,7 +626,12 @@ machinery: s.Profile = {
             #            rke2) -- kube-apiserver OIDC auf dem ansible-Pfad aus
             #            apiserverAuthenticationConfig des EnvironmentConfigs.
             #            Keine neuen dependsOn.
-            package = "ghcr.io/stuttgart-things/crossplane-configurations/cluster:v0.21.0"
+            #   v0.22.0  xplane-cluster 0.33.0 (Katalog 0.48.0, #5016 A4):
+            #            oidc.zitadel.orgId aus dem EnvironmentConfig geht an
+            #            den ZitadelOidcClient -- keine Org-Suche per Name
+            #            (instance-level, der schmale Key darf das nicht).
+            #            dependsOn zitadel-oidc-client >=v0.3.0 (unten gepinnt).
+            package = "ghcr.io/stuttgart-things/crossplane-configurations/cluster:v0.22.0"
             pulls = [
                 "platform"
                 "remote-cluster"
@@ -843,7 +854,7 @@ machinery: s.Profile = {
         s.Package {
             kind = "Configuration"
             name = "stuttgart-things-crossplane-configurations-zitadel-oidc-client"
-            package = "ghcr.io/stuttgart-things/crossplane-configurations/zitadel-oidc-client:v0.2.0"
+            package = "ghcr.io/stuttgart-things/crossplane-configurations/zitadel-oidc-client:v0.3.0"
         }
         # capability und argocd-cluster: NICHTS zieht die beiden ueber dependsOn,
         # sie existieren also nur dort, wo jemand sie installiert. Auf u26-kind3
