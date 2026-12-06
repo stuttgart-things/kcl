@@ -223,10 +223,18 @@ ownKvResources = lambda name: str, ns: str, cluster: str, pc: str, a: {str:} -> 
     ]
 }
 
+# Who creates the own mount and its policy: `ownKvProviderConfigRef` when set
+# (LabUL: a CPC that may create mounts, while the auth stays on the issuer's
+# AppRole -- stuttgart-things#5016 A2), else the auth's own provider config,
+# else the issuer's.
+ownKvProviderConfig = lambda a: {str:}, issuerPc: str -> str {
+    a?.ownKvProviderConfigRef or a?.vaultProviderConfigRef or issuerPc
+}
+
 authProblems = lambda spec: {str:}, cluster: str -> [str] {
     """What an additionalAuth may not ask for. Empty when fine."""
     _native = nativeVaultAuth(spec)
-    ["additionalAuth {}: vaultProviderConfigRef {} differs from the issuer's but authProvider is not provider-vault — the OpenTofu path drives every auth with one AppRole".format(a?.name, a.vaultProviderConfigRef) for a in ((spec?.vaultIssuer or {})?.additionalAuths or []) if isForeignAuth(spec, a) and not _native] + ["additionalAuth {}: on another Vault ({}) but no vaultAddr — the VaultK8sAuth publishes it as the address its consumers log in to".format(a?.name, a.vaultProviderConfigRef) for a in ((spec?.vaultIssuer or {})?.additionalAuths or []) if isForeignAuth(spec, a) and not a?.vaultAddr] + ["additionalAuth {}: ownKvMount needs authProvider provider-vault — the mount and its policy are provider-vault resources".format(a?.name) for a in ((spec?.vaultIssuer or {})?.additionalAuths or []) if a?.ownKvMount and not _native] + ["additionalAuth {}: ownKvMount needs a cluster name to name the mount after".format(a?.name) for a in ((spec?.vaultIssuer or {})?.additionalAuths or []) if a?.ownKvMount and not cluster]
+    ["additionalAuth {}: vaultProviderConfigRef {} differs from the issuer's but authProvider is not provider-vault — the OpenTofu path drives every auth with one AppRole".format(a?.name, a.vaultProviderConfigRef) for a in ((spec?.vaultIssuer or {})?.additionalAuths or []) if isForeignAuth(spec, a) and not _native] + ["additionalAuth {}: on another Vault ({}) but no vaultAddr — the VaultK8sAuth publishes it as the address its consumers log in to".format(a?.name, a.vaultProviderConfigRef) for a in ((spec?.vaultIssuer or {})?.additionalAuths or []) if isForeignAuth(spec, a) and not a?.vaultAddr] + ["additionalAuth {}: ownKvMount needs authProvider provider-vault — the mount and its policy are provider-vault resources".format(a?.name) for a in ((spec?.vaultIssuer or {})?.additionalAuths or []) if a?.ownKvMount and not _native] + ["additionalAuth {}: ownKvMount needs a cluster name to name the mount after".format(a?.name) for a in ((spec?.vaultIssuer or {})?.additionalAuths or []) if a?.ownKvMount and not cluster] + ["additionalAuth {}: ownKvProviderConfigRef without ownKvMount -- it only names who creates the own mount".format(a?.name) for a in ((spec?.vaultIssuer or {})?.additionalAuths or []) if a?.ownKvProviderConfigRef and not a?.ownKvMount]
 }
 
 vaultAuthApiVersion = lambda spec: {str:} -> str {

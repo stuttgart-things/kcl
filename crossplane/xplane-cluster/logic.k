@@ -1607,6 +1607,7 @@ rancherVaultIssuer = lambda spec: {str:any}, env: {str:any} -> {str:any} {
     assert not (_vi?.enabled or False) or len(_cmPolicies) > 0, "no vault.certManagerPolicies in the EnvironmentConfig for environment '" + _envName + "' (label cluster.stuttgart-things.com/environment) — the cert-manager auth would get a role without policies"
     assert len(_unknown) == 0, "secretStores " + ", ".join(_unknown) + " have no policy in the EnvironmentConfig for environment '" + _envName + "' (vault.secretStores) — a store whose role cannot read reports Valid while every ExternalSecret fails with a 400"
     assert not _own or (_esoEnv?.ownMount or False), "secretStores '" + OWN_STORE + "' needs vault.eso.ownMount in the EnvironmentConfig for environment '" + _envName + "' — only an environment that keeps one KV mount per cluster has an own store"
+    assert not _esoEnv?.mountProviderConfigName or (_esoEnv?.ownMount or False), "vault.eso.mountProviderConfigName without vault.eso.ownMount in the EnvironmentConfig for environment '" + _envName + "' — it only names who creates the own mounts"
     assert not _esoEnv?.providerConfigName or bool(_esoEnv?.vaultAddr), "vault.eso.providerConfigName without vault.eso.vaultAddr in the EnvironmentConfig for environment '" + _envName + "' — the stores need the address they log in to"
 
     _flat = [p for st in _stores if st != OWN_STORE for p in _storeMap[st]]
@@ -1626,6 +1627,13 @@ rancherVaultIssuer = lambda spec: {str:any}, env: {str:any} -> {str:any} {
                 vaultAddr = _esoEnv.vaultAddr
             if _own:
                 ownKvMount = True
+                # The mount and its policy only, through a provider config of
+                # their own (LabUL: vault-cluster-eso, #5016 A2). The auth stays
+                # where it is -- local on the issuer's Vault, or on
+                # providerConfigName's -- so adding mount rights moves no
+                # existing order's auth into a new VaultK8sAuth.
+                if _esoEnv?.mountProviderConfigName:
+                    ownKvProviderConfigRef = _esoEnv.mountProviderConfigName
         }] if _stores else [])
     } if _vi else {}
 }
