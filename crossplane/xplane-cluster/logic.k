@@ -952,6 +952,10 @@ derivedArgocd = lambda spec: {str:any}, appArgocd: {str:any} = {}, env: {str:any
                 "observability-platform.stuttgart-things.com/alert-webhook-secret-key" = SHARED_WEBHOOK_ENTRY
             if _csOn and _obsStore and _cs?.path and _cs.path != _cluster:
                 "observability-platform.stuttgart-things.com/secret-key" = _cs.path
+            # spec.oidc.argocd (#5016 A4): the stack composes the client, so it
+            # also turns the login on. An order's own annotation still wins.
+            if _platOn and "argocd" in oidcApps(spec) and oidcIssuer(env):
+                "cicd-platform.stuttgart-things.com/argocd-oidc-issuer" = oidcIssuer(env)
         } | ((appArgocd?.annotations or {}) if _platOn else {})
     }
 }
@@ -2085,4 +2089,122 @@ platformDomain = lambda plat: {str:} -> str {
     than an absent one, because it renders as a valid-looking empty value.
     """
     ((plat?.status?.components or {})?.ipReservation or {})?.domain or ""
+}
+
+# --- OIDC clients in ZITADEL (stuttgart-things#5016 A4) ----------------------
+# A login for an app the stack installs, composed as a ZitadelOidcClient
+# (crossplane-configurations zitadel/zitadel-oidc-client): one ZITADEL app per
+# component, client ID + secret written to the entry the component's
+# ApplicationSet already reads.
+#
+# Opt-in per order (spec.oidc.<app>.enabled), default OFF: a live cluster whose
+# client was ordered by hand (apps-dev on machinery-dev) would otherwise get a
+# SECOND app with new credentials after a module bump.
+#
+# Everything lab-specific comes from the environment's `oidc` block, never the
+# order -- which ZITADEL, whose machine key, which project, where the tofu state
+# goes, and the DNS zone the redirect URIs live in:
+#
+#   oidc:
+#     zitadel: {domain: zitadel.example, credentialsSecretName: zitadel-terraform}
+#     stateProviderConfigName: s3        # opentofu ClusterProviderConfig
+#     clusterDomain: sthings-vsphere.labul.sva.de   # https://<host>.<cluster>.<clusterDomain>
+#     projects: {argocd: argocd}         # ZITADEL project per app (must exist)
+#
+# The Vault writer is the app secrets' one (vault.writer.providerConfigName),
+# and mount + entry are the app's own entry from its AppSecretProfile plus
+# `-oidc` -- the name the ApplicationSet derives (argocd: <argocd-secret-key>-oidc).
+# So an OIDC client needs its app's profile: no profile, no entry to sit next to,
+# and the render fails rather than write a credential nothing reads.
+OIDC_APPS = {
+    argocd = {
+        host = "argocd"
+        callback = "/auth/callback"
+        logout = "/"
+        # Where appSecretPlan files the app's own entry.
+        umbrella = "cicd-platform"
+        secretApp = "argocd"
+        # Turns OIDC on in appset-argo-cd (stuttgart-things/argocd).
+        issuerAnnotation = "cicd-platform.stuttgart-things.com/argocd-oidc-issuer"
+    }
+}
+
+oidcApps = lambda spec: {str:any} -> [str] {
+    """The apps the order asks a ZITADEL client for, in OIDC_APPS order."""
+    _o = spec?.oidc or {}
+    [a for a in OIDC_APPS if a in _o and (_o[a] or {})?.enabled]
+}
+
+oidcEnv = lambda env: {str:any} -> {str:any} {
+    """The environment's `oidc` block, validated. Every key is required: a
+    missing one would compose a client that cannot log in, cannot keep its
+    state, or redirects to a host that does not exist."""
+    _o = env?.oidc or {}
+    _z = _o?.zitadel or {}
+    assert _o, "spec.oidc needs an `oidc` block in the EnvironmentConfig (spec.environmentConfig) — which ZITADEL, whose machine key and which project are lab facts, not the order's"
+    assert _z?.domain, "EnvironmentConfig oidc.zitadel.domain is missing"
+    assert _z?.credentialsSecretName, "EnvironmentConfig oidc.zitadel.credentialsSecretName is missing — the Secret with the ZITADEL machine key, in the stack's namespace"
+    assert _o?.stateProviderConfigName, "EnvironmentConfig oidc.stateProviderConfigName is missing — the opentofu ClusterProviderConfig that keeps the client's state (S3, crossplane-configurations#482)"
+    assert _o?.clusterDomain, "EnvironmentConfig oidc.clusterDomain is missing — the DNS zone of https://<app>.<cluster>.<clusterDomain>"
+    _o
+}
+
+oidcIssuer = lambda env: {str:any} -> str {
+    """https://<zitadel domain>, or "" without an oidc block."""
+    _d = ((env?.oidc or {})?.zitadel or {})?.domain or ""
+    ("https://" + _d) if _d else ""
+}
+
+oidcClientName = lambda name: str, app: str -> str {
+    "{}-oidc-{}".format(name, app)
+}
+
+oidcClientChild = lambda name: str, ns: str, cluster: str, app: str, env: {str:any}, plan: {str:any} -> {str:any} {
+    """The ZitadelOidcClient for one app of this stack."""
+    _o = oidcEnv(env)
+    _z = _o.zitadel
+    _a = OIDC_APPS[app]
+    _projects = _o?.projects or {}
+    _proj = _projects[app] if app in _projects else ""
+    assert _proj, "EnvironmentConfig oidc.projects." + app + " is missing — the ZITADEL project the " + app + " client of " + cluster + " belongs to (it must exist, with its roles)"
+    _writer = ((env?.vault or {})?.writer or {})?.providerConfigName or ""
+    assert _writer, "spec.oidc." + app + " needs vault.writer.providerConfigName in the EnvironmentConfig — the credential that writes the client's ID and secret"
+    _platforms = plan?.platforms or {}
+    _umb = _platforms[_a.umbrella] if _a.umbrella in _platforms else {}
+    _srcs = [s for s in (_umb?.sources or []) if s?.kind == "app" and s?.name == _a.secretApp]
+    assert _srcs, "spec.oidc." + app + " needs the profile " + _a.secretApp + " — its AppSecretProfile names the entry the client's ID and secret sit next to (<entry>-oidc)"
+    _src = _srcs[0]
+    _base = "https://{}.{}.{}".format(_a.host, cluster, _o.clusterDomain)
+    {
+        apiVersion = "zitadel.stuttgart-things.com/v1alpha1"
+        kind = "ZitadelOidcClient"
+        metadata = {
+            name = oidcClientName(name, app)
+            namespace = ns
+            annotations = {"krm.kcl.dev/composition-resource-name" = "oidc-" + app}
+        }
+        spec = {
+            providerConfigRef = {name = _o.stateProviderConfigName}
+            zitadel = {
+                domain = _z.domain
+                credentialsSecretRef = {name = _z.credentialsSecretName, key = _z?.credentialsSecretKey or "terraform.tfvars"}
+            }
+            project = _proj
+            app = {
+                name = "{}-{}".format(app, cluster)
+                redirectUris = [_base + _a.callback]
+                postLogoutRedirectUris = [_base + _a.logout]
+            }
+            vault = {
+                providerConfigRef = {name = _writer}
+                mount = _src.mount
+                path = _src.entry + "-oidc"
+            }
+            # The client belongs to the stack: deleting the stack (or switching
+            # spec.oidc.<app> off) removes the ZITADEL app and the Vault entry,
+            # like the generated app secrets. A hand-ordered client keeps the
+            # Configuration's default (true) instead.
+            releaseOnDelete = False
+        }
+    }
 }

@@ -2308,3 +2308,64 @@ test_labul_mount_provider_config_leaves_other_orders_alone = lambda {
     assert _eso == _before
     assert "ownKvProviderConfigRef" not in _eso
 }
+
+# --- OIDC clients in ZITADEL (stuttgart-things#5016 A4) ----------------------
+_oidcEnv = _labulEnv | {
+    vault = _labulEnv.vault | {writer = {providerConfigName = "vault-cluster-secrets"}}
+    oidc = {
+        zitadel = {domain = "zitadel.infra.example", credentialsSecretName = "zitadel-terraform"}
+        stateProviderConfigName = "s3"
+        clusterDomain = "sthings-vsphere.labul.sva.de"
+        projects = {argocd = "argocd"}
+    }
+}
+# What appSecretPlan files for the profile argocd (AppSecretProfile argocd,
+# mount cicd, suffix -argocd).
+_oidcPlan = {sets = [], stores = ["cicd"], platforms = {
+    "cicd-platform" = {stores = ["cicd"], sources = [
+        {kind = "app", name = "argocd", mount = "cicd", entry = "c7-argocd"}
+        {kind = "shared", name = "argocd-git", mount = "cicd", entry = "_argocd-git"}
+    ]}
+}}
+_oidcOrder = _rancherOrder | {profiles = ["argocd"], oidc = {argocd = {enabled = True}}}
+
+test_oidc_is_off_by_default = lambda {
+    assert l.oidcApps(_rancherOrder) == []
+    assert l.oidcApps(_rancherOrder | {oidc = {argocd = {enabled = False}}}) == []
+    assert l.oidcApps(_oidcOrder) == ["argocd"]
+}
+
+test_oidc_argocd_client_from_the_environment = lambda {
+    _c = l.oidcClientChild("c7", "default", "c7", "argocd", _oidcEnv, _oidcPlan)
+    assert _c.kind == "ZitadelOidcClient"
+    assert _c.metadata.name == "c7-oidc-argocd"
+    assert _c.spec.providerConfigRef.name == "s3"
+    assert _c.spec.zitadel.domain == "zitadel.infra.example"
+    assert _c.spec.zitadel.credentialsSecretRef == {name = "zitadel-terraform", key = "terraform.tfvars"}
+    assert _c.spec.project == "argocd"
+    assert _c.spec.app.name == "argocd-c7"
+    assert _c.spec.app.redirectUris == ["https://argocd.c7.sthings-vsphere.labul.sva.de/auth/callback"]
+    assert _c.spec.app.postLogoutRedirectUris == ["https://argocd.c7.sthings-vsphere.labul.sva.de/"]
+    # next to the app's own entry, under the name appset-argo-cd derives
+    assert _c.spec.vault == {providerConfigRef = {name = "vault-cluster-secrets"}, mount = "cicd", path = "c7-argocd-oidc"}
+    # owned by the stack
+    assert _c.spec.releaseOnDelete == False
+}
+
+# The stack composes the client, so it turns the login on as well -- and an
+# order that writes the issuer itself (apps-dev) keeps its own value.
+test_oidc_argocd_derives_the_issuer = lambda {
+    _k = "cicd-platform.stuttgart-things.com/argocd-oidc-issuer"
+    _s = _oidcOrder | {rancher = {argocd = {register = True}}}
+    assert l.argocdBlock(_s, {}, _oidcEnv).annotations[_k] == "https://zitadel.infra.example"
+    assert _k not in l.argocdBlock(_rancherOrder | {rancher = {argocd = {register = True}}}, {}, _oidcEnv).annotations
+    _own = _s | {rancher = {argocd = {register = True, annotations = {"cicd-platform.stuttgart-things.com/argocd-oidc-issuer" = "https://other"}}}}
+    assert l.argocdBlock(_own, {}, _oidcEnv).annotations[_k] == "https://other"
+}
+
+# Without an oidc block nothing is derived -- the client itself fails the render.
+test_oidc_issuer_needs_the_environment = lambda {
+    _s = _oidcOrder | {rancher = {argocd = {register = True}}}
+    assert "cicd-platform.stuttgart-things.com/argocd-oidc-issuer" not in l.argocdBlock(_s, {}, _labulEnv).annotations
+    assert l.oidcIssuer(_labulEnv) == ""
+}

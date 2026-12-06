@@ -118,6 +118,12 @@ _mgmtEnabled = _spec?.managementPlaneEnabled if "managementPlaneEnabled" in _spe
 # should start appearing on existing stacks because the module was bumped.
 _csReaderEnabled = l.clusterscopeReaderEnabled(_spec)
 
+# Default OFF as well (#5016 A4): a ZITADEL client per app the order asks for
+# (spec.oidc.<app>.enabled). Rancher mode only -- the client's entry is the
+# app's own from its AppSecretProfile, and only that path derives those.
+_oidcApps = l.oidcApps(_spec)
+assert not _oidcApps or _isRancher, "spec.oidc needs a rancher distribution — the client's Vault entry is derived from the app's AppSecretProfile, which only the rancher path resolves"
+
 # --- observed children -----------------------------------------------------
 _byKind = lambda kind: str -> [any] {
     [v.Resource for _, v in _ocds if v?.Resource?.kind == kind]
@@ -193,6 +199,9 @@ _vssReady = lambda n: str -> bool {
 }
 
 _csReaderObs = _byName("{}-clusterscope-reader".format(_name))
+_oidcReady = lambda app: str -> bool {
+    len([1 for r in _byName(l.oidcClientName(_name, app)) for c in (r?.status?.conditions or []) if c?.type == "Ready" and c?.status == "True"]) > 0
+}
 _csReaderReady = len([1 for c in ((_csReaderObs[0] if _csReaderObs else {})?.status?.conditions or []) if c?.type == "Ready" and c?.status == "True"]) > 0
 
 _platObs = _byKind("Platform")
@@ -502,6 +511,8 @@ _dxrPatched = _dxr | {
             # Only when asked for, so a stack without it keeps its status as is.
             if _csReaderEnabled:
                 clusterscopeReader = {ready = _csReaderReady, emitted = _csReaderOpen}
+            if _oidcApps:
+                oidc = {a: {ready = _oidcReady(a), emitted = _appResolved} for a in _oidcApps}
             if _appNames:
                 appSecrets = {
                     profiles = _appNames
@@ -533,6 +544,11 @@ _groups = [
     [l.vaultSecretSetChild(_name, _ns, s) for s in _appPlan.sets]
     [l.managementPlaneChild(_name, _ns, _spec)] if _mgmtOpen else []
     [l.clusterscopeReaderWorkspace(_name, _ns, _spec)] if _csReaderOpen else []
+    # Needs nothing the stack builds -- ZITADEL, the state bucket and Vault are
+    # lab services -- so no gate beyond the resolved app plan its entry comes
+    # from, and no Usage: nothing it deletes through is composed here. Tied to
+    # the stack like the app secrets: platformEnabled: false keeps the login.
+    [l.oidcClientChild(_name, _ns, _cluster, a, _env, _appPlan) for a in _oidcApps] if (_oidcApps and _appResolved) else []
     _usages
     [_dxrPatched]
 ]
