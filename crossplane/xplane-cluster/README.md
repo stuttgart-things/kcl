@@ -387,6 +387,27 @@ Before Crossplane has answered the requirement (the first call of each reconcile
 
 The `VaultSecretSet`s follow the **stack**, not the Platform: `platformEnabled: false` removes the stores and gates, never the generated values. `status.stages.appSecrets` lists the profiles, the sets and whether all are Ready.
 
+## OIDC clients in ZITADEL (0.31.0)
+
+stuttgart-things#5016 A4. `spec.oidc.argocd.enabled: true` composes a
+`ZitadelOidcClient` (crossplane-configurations `zitadel/zitadel-oidc-client`)
+for the cluster's own Argo CD:
+
+| | from |
+|---|---|
+| ZITADEL app `argocd-<cluster>` in project `oidc.projects.argocd` | EnvironmentConfig |
+| redirect `https://argocd.<cluster>.<oidc.clusterDomain>/auth/callback` | EnvironmentConfig (the zone clusterbook's wildcard lives in) |
+| ZITADEL domain, machine-key Secret (`oidc.zitadel.credentialsSecretName`, in the stack's namespace) | EnvironmentConfig |
+| tofu state: `oidc.stateProviderConfigName` (S3) | EnvironmentConfig |
+| Vault: `<mount>/<argocd-entry>-oidc` through `vault.writer.providerConfigName` | the AppSecretProfile `argocd` — the name appset-argo-cd derives from `argocd-secret-key` |
+| annotation `cicd-platform.stuttgart-things.com/argocd-oidc-issuer: https://<zitadel>` | derived; an order's own annotation wins |
+
+- **Opt-in, default off.** apps-dev's client was ordered by hand on machinery-dev; a default-on switch would give it a second ZITADEL app with new credentials after a module bump.
+- **Rancher mode only, and it needs the profile `argocd`** — without its AppSecretProfile there is no entry for the credentials to sit next to. Both are render errors, as is any missing `oidc` key.
+- **Owned by the stack** (`releaseOnDelete: false`): deleting the stack, or switching `enabled` off, removes the ZITADEL app and the Vault entry. `platformEnabled: false` keeps them, like the app secrets.
+- **No gate and no Usage.** ZITADEL, the state bucket and Vault are lab services; nothing the client deletes through is composed by the stack. It appears once the app plan has resolved.
+- Status: `stages.oidc.argocd: {ready, emitted}`, outside the stack's own readiness.
+
 ## The two things that make this non-trivial
 
 ### Sticky, success-based gates
