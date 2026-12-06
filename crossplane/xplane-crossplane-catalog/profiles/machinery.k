@@ -615,7 +615,12 @@ machinery: s.Profile = {
             #            ZitadelOidcClient aus dem oidc-Block des
             #            EnvironmentConfigs. dependsOn zitadel-oidc-client
             #            >=v0.2.0,<v1.0.0 (unten gepinnt, v0.2.0).
-            package = "ghcr.io/stuttgart-things/crossplane-configurations/cluster:v0.20.0"
+            #   v0.21.0  xplane-cluster 0.32.0 (Katalog 0.47.0, #5016 A3):
+            #            spec.ansible.apiserverAuthentication.enabled (opt-in,
+            #            rke2) -- kube-apiserver OIDC auf dem ansible-Pfad aus
+            #            apiserverAuthenticationConfig des EnvironmentConfigs.
+            #            Keine neuen dependsOn.
+            package = "ghcr.io/stuttgart-things/crossplane-configurations/cluster:v0.21.0"
             pulls = [
                 "platform"
                 "remote-cluster"
