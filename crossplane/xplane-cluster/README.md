@@ -399,6 +399,7 @@ for the cluster's own Argo CD:
 | redirect `https://argocd.<cluster>.<oidc.clusterDomain>/auth/callback` | EnvironmentConfig (the zone clusterbook's wildcard lives in) |
 | ZITADEL domain, machine-key Secret (`oidc.zitadel.credentialsSecretName`, in the stack's namespace) | EnvironmentConfig |
 | tofu state: `oidc.stateProviderConfigName` (S3) | EnvironmentConfig |
+| org by ID: `oidc.zitadel.orgId` (optional, 0.33.0; zitadel-oidc-client >= v0.3.0) — skips the org lookup by name, which lists orgs at instance level and fails for a key with only org roles (PermissionDenied, AUTH-5mWD2) | EnvironmentConfig |
 | Vault: `<mount>/<argocd-entry>-oidc` through `vault.writer.providerConfigName` | the AppSecretProfile `argocd` — the name appset-argo-cd derives from `argocd-secret-key` |
 | annotation `cicd-platform.stuttgart-things.com/argocd-oidc-issuer: https://<zitadel>` | derived; an order's own annotation wins |
 
