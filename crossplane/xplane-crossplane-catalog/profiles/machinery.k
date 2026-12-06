@@ -610,7 +610,12 @@ machinery: s.Profile = {
             #            den eigenen Mount + Policy fuer secretStores [own]
             #            ueber diesen CPC an, die eso-Auth bleibt lokal.
             #            dependsOn platform >=v0.10.0 (oben gepinnt).
-            package = "ghcr.io/stuttgart-things/crossplane-configurations/cluster:v0.19.0"
+            #   v0.20.0  xplane-cluster 0.31.0 (Katalog 0.46.0, #5016 A4):
+            #            spec.oidc.argocd.enabled (opt-in) komponiert einen
+            #            ZitadelOidcClient aus dem oidc-Block des
+            #            EnvironmentConfigs. dependsOn zitadel-oidc-client
+            #            >=v0.2.0,<v1.0.0 (unten gepinnt, v0.2.0).
+            package = "ghcr.io/stuttgart-things/crossplane-configurations/cluster:v0.20.0"
             pulls = [
                 "platform"
                 "remote-cluster"
@@ -621,6 +626,7 @@ machinery: s.Profile = {
                 "management-plane"
                 "vault-secrets"
                 "app-secret-profile"
+                "zitadel-oidc-client"
             ]
         }
         s.Package {
