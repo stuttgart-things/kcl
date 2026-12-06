@@ -2171,7 +2171,8 @@ platformDomain = lambda plat: {str:} -> str {
 # goes, and the DNS zone the redirect URIs live in:
 #
 #   oidc:
-#     zitadel: {domain: zitadel.example, credentialsSecretName: zitadel-terraform}
+#     zitadel: {domain: zitadel.example, credentialsSecretName: zitadel-terraform,
+#               orgId: "123..."}   # optional, see below
 #     stateProviderConfigName: s3        # opentofu ClusterProviderConfig
 #     clusterDomain: sthings-vsphere.labul.sva.de   # https://<host>.<cluster>.<clusterDomain>
 #     projects: {argocd: argocd}         # ZITADEL project per app (must exist)
@@ -2181,6 +2182,12 @@ platformDomain = lambda plat: {str:} -> str {
 # `-oidc` -- the name the ApplicationSet derives (argocd: <argocd-secret-key>-oidc).
 # So an OIDC client needs its app's profile: no profile, no entry to sit next to,
 # and the render fails rather than write a credential nothing reads.
+#
+# zitadel.orgId (0.33.0, zitadel-oidc-client >= v0.3.0): the org by ID, so the
+# module does no org lookup by name. That lookup lists orgs at INSTANCE level;
+# a narrow machine user with only org roles (LabUL's oidc-clients-machinery-labul,
+# ORG_OWNER_VIEWER + PROJECT_OWNER) gets PermissionDenied (AUTH-5mWD2, first
+# seen on labul-stack-test3). Unset: the Configuration's orgName default.
 OIDC_APPS = {
     argocd = {
         host = "argocd"
@@ -2253,6 +2260,8 @@ oidcClientChild = lambda name: str, ns: str, cluster: str, app: str, env: {str:a
             zitadel = {
                 domain = _z.domain
                 credentialsSecretRef = {name = _z.credentialsSecretName, key = _z?.credentialsSecretKey or "terraform.tfvars"}
+                if _z?.orgId:
+                    orgId = str(_z.orgId)
             }
             project = _proj
             app = {

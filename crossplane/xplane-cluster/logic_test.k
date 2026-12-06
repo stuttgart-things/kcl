@@ -2360,6 +2360,17 @@ test_oidc_argocd_client_from_the_environment = lambda {
     assert _c.spec.vault == {providerConfigRef = {name = "vault-cluster-secrets"}, mount = "cicd", path = "c7-argocd-oidc"}
     # owned by the stack
     assert _c.spec.releaseOnDelete == False
+    # no orgId in the environment: the Configuration looks the org up by name
+    assert "orgId" not in _c.spec.zitadel
+}
+
+# A narrow machine user may not list orgs (instance level): the environment
+# names the org by ID and the client skips the lookup (0.33.0).
+test_oidc_org_id_from_the_environment = lambda {
+    _env = _oidcEnv | {oidc = _oidcEnv.oidc | {zitadel = _oidcEnv.oidc.zitadel | {orgId = "350000000000000001"}}}
+    _c = l.oidcClientChild("c7", "default", "c7", "argocd", _env, _oidcPlan)
+    assert _c.spec.zitadel.orgId == "350000000000000001"
+    assert _c.spec.zitadel.domain == "zitadel.infra.example"
 }
 
 # The stack composes the client, so it turns the login on as well -- and an
