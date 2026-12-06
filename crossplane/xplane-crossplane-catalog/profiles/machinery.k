@@ -593,7 +593,13 @@ machinery: s.Profile = {
             #            AppSecretProfile argocd (Mount cicd). Goldens und
             #            dependsOn unveraendert; das EnvironmentConfig braucht
             #            vault.mounts.cicd (cluster-vault-labul hat es).
-            package = "ghcr.io/stuttgart-things/crossplane-configurations/cluster:v0.17.1"
+            #   v0.18.0  xplane-cluster 0.29.1 (Katalog 0.44.0, #5016 A3):
+            #            spec.rancher.apiserverAuthentication.enabled leitet
+            #            security-platform/oidc-rbac: "true" ab (ZITADEL-Rollen
+            #            -> ClusterRoleBindings). Das Feld selbst setzt
+            #            rancher-cluster >=v0.13.0 um (hier gepinnt). Goldens
+            #            und dependsOn unveraendert.
+            package = "ghcr.io/stuttgart-things/crossplane-configurations/cluster:v0.18.0"
             pulls = [
                 "platform"
                 "remote-cluster"
