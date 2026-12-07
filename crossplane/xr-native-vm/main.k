@@ -287,6 +287,10 @@ _metadata = {
         "stuttgart-things.com/management-cluster" = _managementCluster
         # The file this XR lives in: deleting removes the file first.
         "stuttgart-things.com/source-path" = _sourcePath
+        # The hypervisor VM name (spec.vm.name): Backstage finds the claim of
+        # a VM by it instead of deriving it from the XR name
+        # (stuttgart-things/stuttgart-things#5429).
+        "stuttgart-things.com/vm-name" = _name
         if _requestedBy:
             "stuttgart-things.com/requested-by" = _requestedBy
             "stuttgart-things.com/owner" = _owner
