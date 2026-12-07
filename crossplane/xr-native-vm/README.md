@@ -21,8 +21,8 @@ goes red.
 A YAML stream:
 
 1. the XR (`<name>-vm`), annotated with `management-cluster`, `source-path`
-   (the file it belongs in), `requested-by`/`owner` when given, and
-   `prune: disabled`
+   (the file it belongs in), `vm-name` (the hypervisor VM name, `<name>`),
+   `requested-by`/`owner` when given, and `prune: disabled`
 2. `dev` only: EnvironmentConfig `dev-machine-<name>` (dev-maintenance list),
    same file as the XR
 3. `dev` only: ScrapeConfig `host-<name>` for the central Prometheus. Its own
