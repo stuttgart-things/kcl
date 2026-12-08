@@ -39,14 +39,15 @@ from the ManagementCluster's `ordersPath`).
 
 `provider_config` names the provider-minio ProviderConfig on the management
 cluster, i.e. the MinIO the bucket is created on. Since 0.4.0 the template
-offers a free name (`required`, a DNS-1123 subdomain, no `enum`, no
-`enumWhen`, no default): which ProviderConfigs exist on which management
+offers a free name (a DNS-1123 subdomain, no `enum`, no `enumWhen`) with
+the conventional default `minio`: which ProviderConfigs exist on which management
 cluster, and which MinIO a name means, is deployment-specific. A deployment
 limits it per role in its claim-machinery-api profile file, e.g.
 `provider_config: {enum: [<name>, ...], default: <name>}` (see
 [Role profiles](#role-profiles)). The module checks only the name; a name
 that does not exist on the management cluster fails in Crossplane, not here.
-A direct `kcl run` without `provider_config` renders `minio`.
+An order or a direct `kcl run` without `provider_config` renders `minio`;
+an order for another MinIO names it explicitly.
 
 ## Role profiles
 

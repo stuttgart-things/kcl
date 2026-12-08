@@ -23,11 +23,12 @@ _param = lambda n: str -> {str:} {
 # No deployment values in the shared template: which ProviderConfigs and
 # management clusters exist is narrowed by the deployment's profile file,
 # which can only narrow (enum/pattern) -- so the template offers a free,
-# pattern-checked name and no default naming a concrete one.
+# pattern-checked name; its only default is the conventional `minio`
+# (the same fallback render.k uses).
 test_provider_config_is_generic = lambda {
     _pc = _param("provider_config")
-    assert "enum" not in _pc and "enumWhen" not in _pc and "default" not in _pc, "${_pc}"
-    assert _pc.required
+    assert "enum" not in _pc and "enumWhen" not in _pc, "${_pc}"
+    assert _pc["default"] == "minio"
     assert _pc.pattern
 }
 

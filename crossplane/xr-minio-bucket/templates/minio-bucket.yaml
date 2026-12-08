@@ -48,16 +48,18 @@ spec:
     # The provider-minio ProviderConfig on the management cluster. A free
     # name: which ProviderConfigs exist (and which MinIO each one means) is
     # deployment-specific, so the deploying claim-machinery-api's profile
-    # file narrows it per role ({enum: [...], default: ...}). No default
-    # here: an order without a profile default names it explicitly.
+    # file narrows it per role ({enum: [...], default: ...}). The default
+    # `minio` is the conventional name (the same fallback render.k uses);
+    # a deployment with more than one MinIO names the others in its
+    # profiles, and an order for another MinIO sets it explicitly.
     - name: provider_config
       title: MinIO
       type: string
-      required: true
+      default: minio
       # A Kubernetes object name (DNS-1123 subdomain).
       pattern: "^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
       maxLength: 253
-      description: "Name of the provider-minio ProviderConfig on the management cluster (the MinIO the bucket is created on)"
+      description: "Name of the provider-minio ProviderConfig on the management cluster (the MinIO the bucket is created on). Names are deployment-specific; change it only to use a different MinIO than the default one."
 
     # Crossplane knows Delete/Orphan; the Composition maps DeleteIfEmpty to
     # provider-minio's bucketDeletionPolicy, whose delete refuses a bucket
