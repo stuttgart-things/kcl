@@ -41,3 +41,16 @@ test_no_embedded_profiles = lambda {
 test_order_roles = lambda {
     assert _labTemplate("native-vm-labul-proxmox").spec.orderRoles == ["backstage-platform", "backstage-developer", "backstage-team-ai-personas", "order-vm"]
 }
+
+# No concrete management cluster in the shared templates: the order service
+# sets it, main.k falls back to the lab's factory for an empty value.
+test_management_cluster_has_no_default = lambda {
+    _bad = [n for n in _LAB_TEMPLATES if _labParam(_labTemplate(n), "management_cluster")["default"] != ""]
+    assert not _bad, "management_cluster default in: ${_bad}"
+}
+
+# spec.tag is the module version (tests/lint/module-release.py).
+test_tag_matches_kcl_mod = lambda {
+    _bad = [n for n in _LAB_TEMPLATES if _labTemplate(n).spec.tag != "0.7.1"]
+    assert not _bad, "spec.tag in: ${_bad}"
+}

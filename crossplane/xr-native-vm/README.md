@@ -109,7 +109,10 @@ form can switch its render step to claim-machinery-api unchanged.
 
 The placement parameters (`management_cluster`, `management_lab`,
 `source_path`, `environment_config`) are for an order service that places
-orders itself (stuttgart-things#4296); their defaults are today's values.
+orders itself; empty means the lab's factory. Since 0.7.1 the ClaimTemplates
+carry no concrete `management_cluster` default (`""`): the order service sets
+it, a deployment narrows it per role in its profile file
+(`{enum: [<cluster>], default: <cluster>}` keeps a pre-filled form).
 
 A value counts as unset when it is missing or empty, so `kind_workers=0` and
 `dev_features=[]` are kept. claim-machinery-api passes strings unquoted
@@ -167,7 +170,7 @@ templates:
     profiles:
       - roles: [<role>]
         parameters:
-          management_cluster: {enum: [<cluster>]}
+          management_cluster: {enum: [<cluster>], default: <cluster>}
           source_path: {pattern: '^<orders-dir>/[a-z0-9-]+\.yaml$'}
           order_id: {pattern: '^ord-[0-9a-f]{12}$'}
 ```

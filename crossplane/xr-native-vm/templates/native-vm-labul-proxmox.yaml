@@ -6,7 +6,7 @@ kind: ClaimTemplate
 metadata:
   name: native-vm-labul-proxmox
   title: VM (labul-proxmox)
-  description: Proxmox VM in LabUL (NativeProxmoxVM, EnvironmentConfig labul), built by machinery-labul – same order as the Backstage template create-vm.
+  description: Proxmox VM (NativeProxmoxVM, EnvironmentConfig labul), built by the lab's management cluster – same order as the Backstage template create-vm.
   tags:
     - vm
     - proxmox
@@ -14,7 +14,7 @@ metadata:
 spec:
   type: xr-native-vm
   source: oci://ghcr.io/stuttgart-things/xr-native-vm
-  tag: 0.7.0
+  tag: 0.7.1
   # The XR every render of this template is (claim-machinery-api: spec.xr).
   # Clients read the kind from it before rendering; claim-machinery-api
   # refuses a render that is anything else, and tests/lint/template-xr.py
@@ -225,10 +225,12 @@ spec:
       default: ""
       hidden: true
 
+    # Set by the order service (its placement); no default naming a
+    # concrete cluster. Empty = the lab's factory (main.k).
     - name: management_cluster
       title: Management Cluster
       type: string
-      default: machinery-labul
+      default: ""
       hidden: true
 
     - name: source_path
