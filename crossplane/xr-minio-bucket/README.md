@@ -20,7 +20,7 @@ One `MinioBucket` (cluster-scoped, so no namespace), named after the bucket:
 | | |
 |---|---|
 | `metadata.labels`, `metadata.annotations` `stuttgart-things.com/order-id` | when `order_id` is set |
-| `stuttgart-things.com/management-cluster` | `management_cluster` (default `machinery`) |
+| `stuttgart-things.com/management-cluster` | `management_cluster` (set by the order service; the template has no default, a direct `kcl run` falls back to `machinery`) |
 | `stuttgart-things.com/source-path` | `source_path`, default `<orders directory>/minio-<name>.yaml` |
 | `stuttgart-things.com/requested-by` / `owner` | `requested_by` (`identity: user`) / `owner` (`identity: owner`, default = orderer) |
 | `kustomize.toolkit.fluxcd.io/prune: disabled` | always: orders are deleted file first, then the XR |
@@ -37,23 +37,17 @@ from the ManagementCluster's `ordersPath`).
 
 ## ProviderConfig
 
-| `provider_config` | MinIO | on |
-|---|---|---|
-| `minio-labda` (default) | LabDA, sthings-platform (`minio.sthings-platform.4sthings.tiab.ssc.sva.de`) | `machinery` |
-| `minio` | LabUL, platform-sthings (`artifacts.platform.sthings-vsphere.labul.sva.de`) | `machinery`, `machinery-labul`, `machinery-dev` |
-
-**`minio-labda` exists only on `machinery`.** **`minio` is the LabUL MinIO on
-both management clusters** -- also on `machinery` (LabDA), where it is not the
-lab's own MinIO: a bucket ordered there with `minio` lands in LabUL. So the
-name means the same MinIO wherever it is used, and the template can serve both
-profiles. `minio-labda` with `management_cluster: machinery-labul` is refused
-(that ProviderConfig does not exist there); the ClaimTemplate narrows the enum
-the same way (`enumWhen`).
-
-Defined in stuttgart-things: `clusters/labda/vsphere/machinery-fleet-state/`
-`minio-labda.yaml` and `providerconfigs.yaml` (`minio`),
-`clusters/labul/proxmox/machinery-labul-fleet-state/providerconfigs.yaml` and
-`clusters/labul/proxmox/machinery-dev-fleet-state/providerconfigs.yaml` (`minio`).
+`provider_config` names the provider-minio ProviderConfig on the management
+cluster, i.e. the MinIO the bucket is created on. Since 0.4.0 the template
+offers a free name (a DNS-1123 subdomain, no `enum`, no `enumWhen`) with
+the conventional default `minio`: which ProviderConfigs exist on which management
+cluster, and which MinIO a name means, is deployment-specific. A deployment
+limits it per role in its claim-machinery-api profile file, e.g.
+`provider_config: {enum: [<name>, ...], default: <name>}` (see
+[Role profiles](#role-profiles)). The module checks only the name; a name
+that does not exist on the management cluster fails in Crossplane, not here.
+An order or a direct `kcl run` without `provider_config` renders `minio`;
+an order for another MinIO names it explicitly.
 
 ## Role profiles
 
@@ -72,7 +66,8 @@ templates:
     profiles:
       - roles: [<role>]
         parameters:
-          management_cluster: {enum: [<cluster>]}
+          management_cluster: {enum: [<cluster>], default: <cluster>}
+          provider_config: {enum: [<providerconfig>], default: <providerconfig>}
           source_path: {pattern: '^<orders-dir>/[a-z0-9-]+\.yaml$'}
           order_id: {pattern: '^ord-[0-9a-f]{12}$'}
 ```
@@ -114,7 +109,7 @@ if it is really unwanted.
 ## Refusals
 
 - `deletion_policy` other than `Orphan` / `DeleteIfEmpty` (`DeleteAll` named explicitly)
-- `provider_config` other than `minio-labda` / `minio`, or not present on the management cluster
+- `provider_config` that is not a Kubernetes object name (DNS-1123 subdomain)
 - `name` not 3-50 of `a-z0-9-` (S3 allows 63; 50 is machinery-order-service's limit for the order file name, so claims and the service accept the same names) starting and ending alphanumeric, or starting with `xn--` / `sthree-`
 - an unknown management cluster without `source_path`
 

@@ -1,13 +1,12 @@
 ---
 # Generated together with its sibling native-vm-*.yaml: keep both in step.
-# The module renders the same order as the Backstage template create-vm
-# (stuttgart-things/stuttgart-things hack/check-vm-kcl.py, #4295).
+# The module renders the same order as the Backstage template create-vm.
 apiVersion: resources.stuttgart-things.com/v1alpha1
 kind: ClaimTemplate
 metadata:
   name: native-vm-labda-vsphere
   title: VM (labda-vsphere) – admins only
-  description: "LOCKED, admins only: LabDA has no vCenter access (stuttgart-things/stuttgart-things#5038), so a new vSphere VM cannot be built. vSphere VM in LabDA (NativeVsphereVM, EnvironmentConfig labda), built by machinery – same order as the Backstage template create-vm."
+  description: "Admins only (orderRoles). vSphere VM (NativeVsphereVM, EnvironmentConfig labda), built by the lab's management cluster – same order as the Backstage template create-vm."
   tags:
     - vm
     - vsphere
@@ -15,7 +14,7 @@ metadata:
 spec:
   type: xr-native-vm
   source: oci://ghcr.io/stuttgart-things/xr-native-vm
-  tag: 0.7.0
+  tag: 0.7.1
   # The XR every render of this template is (claim-machinery-api: spec.xr).
   # Clients read the kind from it before rendering; claim-machinery-api
   # refuses a render that is anything else, and tests/lint/template-xr.py
@@ -23,13 +22,11 @@ spec:
   xr:
     apiVersion: resources.stuttgart-things.com/v1alpha1
     kind: NativeVsphereVM
-  # LOCKED while LabDA has no vCenter access (stuttgart-things#5038): only the
-  # admin role may order (claim-machinery-api AUTH_ADMIN_ROLES =
-  # backstage-platform on machinery and machinery-labul; admins pass any
-  # orderRoles anyway). Everybody else gets 403 "missing role for this
-  # template". The template stays in the profiles and visible, so releasing
-  # it again when the vCenter is back is removing these lines and restoring
-  # title and description.
+  # Locked to the admin role: only backstage-platform may order (admins,
+  # claim-machinery-api AUTH_ADMIN_ROLES, pass any orderRoles anyway).
+  # Everybody else gets 403 "missing role for this template". The template
+  # stays listed and visible; releasing it is widening orderRoles and
+  # restoring title and description.
   orderRoles:
     - backstage-platform
   # Order = layout order: name, use case, the fields of the chosen use case,
@@ -38,7 +35,7 @@ spec:
   # show every field. main.k's asserts stay the last line of defence.
   parameters:
     # Template selector: the lab decides the kind, the EnvironmentConfig and
-    # the factory (machinery).
+    # the factory.
     - name: templateName
       title: Lab
       type: string
@@ -72,7 +69,7 @@ spec:
 
     # ---- baseos
     # The vspherevm EnvironmentConfig's `templates` table maps the OS to
-    # templateUuid AND guestId (vspherevm >= v0.15.0, stuttgart-things#4489).
+    # templateUuid AND guestId (vspherevm >= v0.15.0).
     # baseos only: the other use cases' plays assume apt. main.k refuses
     # rocky10 elsewhere.
     - name: os
@@ -203,7 +200,7 @@ spec:
           github-runner: [large, xlarge]
           rke2: [medium, large, xlarge]
 
-    # ---- who and where (stuttgart-things#4276, #4296)
+    # ---- who and where
     - name: owner
       title: Ordered For
       type: string
@@ -228,10 +225,12 @@ spec:
       default: ""
       hidden: true
 
+    # Set by the order service (its placement); no default naming a
+    # concrete cluster. Empty = the lab's factory (main.k).
     - name: management_cluster
       title: Management Cluster
       type: string
-      default: machinery
+      default: ""
       hidden: true
 
     - name: source_path

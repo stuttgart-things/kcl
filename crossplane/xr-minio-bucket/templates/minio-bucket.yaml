@@ -17,7 +17,7 @@ metadata:
 spec:
   type: xr-minio-bucket
   source: oci://ghcr.io/stuttgart-things/xr-minio-bucket
-  tag: 0.3.0
+  tag: 0.4.0
   # The XR every render of this template is (claim-machinery-api: spec.xr).
   # Clients read the kind from it before rendering; claim-machinery-api
   # refuses a render that is anything else, and tests/lint/template-xr.py
@@ -45,20 +45,21 @@ spec:
       maxLength: 50
       description: "Bucket and XR name (3-50 characters, a-z 0-9 -). Cannot be changed later."
 
-    # A ProviderConfig name means the same MinIO on every management cluster;
-    # enumWhen limits it to the ones that exist there.
+    # The provider-minio ProviderConfig on the management cluster. A free
+    # name: which ProviderConfigs exist (and which MinIO each one means) is
+    # deployment-specific, so the deploying claim-machinery-api's profile
+    # file narrows it per role ({enum: [...], default: ...}). The default
+    # `minio` is the conventional name (the same fallback render.k uses);
+    # a deployment with more than one MinIO names the others in its
+    # profiles, and an order for another MinIO sets it explicitly.
     - name: provider_config
       title: MinIO
       type: string
-      default: minio-labda
-      enum:
-        - minio-labda
-        - minio
-      description: "minio-labda: LabDA MinIO (minio.sthings-platform.4sthings.tiab.ssc.sva.de); minio: LabUL MinIO (artifacts.platform.sthings-vsphere.labul.sva.de)"
-      enumWhen:
-        management_cluster:
-          machinery-labul: [minio]
-          machinery-dev: [minio]
+      default: minio
+      # A Kubernetes object name (DNS-1123 subdomain).
+      pattern: "^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
+      maxLength: 253
+      description: "Name of the provider-minio ProviderConfig on the management cluster (the MinIO the bucket is created on). Names are deployment-specific; change it only to use a different MinIO than the default one."
 
     # Crossplane knows Delete/Orphan; the Composition maps DeleteIfEmpty to
     # provider-minio's bucketDeletionPolicy, whose delete refuses a bucket
@@ -101,10 +102,12 @@ spec:
       default: ""
       hidden: true
 
+    # Set by the order service (its placement); no default naming a
+    # concrete cluster. Empty = the module's fallback (render/render.k).
     - name: management_cluster
       title: Management Cluster
       type: string
-      default: machinery
+      default: ""
       hidden: true
 
     - name: source_path
