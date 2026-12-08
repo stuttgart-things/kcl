@@ -1,7 +1,6 @@
 ---
 # Generated together with its sibling native-vm-*.yaml: keep both in step.
-# The module renders the same order as the Backstage template create-vm
-# (stuttgart-things/stuttgart-things hack/check-vm-kcl.py, #4295).
+# The module renders the same order as the Backstage template create-vm.
 apiVersion: resources.stuttgart-things.com/v1alpha1
 kind: ClaimTemplate
 metadata:
@@ -15,7 +14,7 @@ metadata:
 spec:
   type: xr-native-vm
   source: oci://ghcr.io/stuttgart-things/xr-native-vm
-  tag: 0.6.0
+  tag: 0.7.0
   # The XR every render of this template is (claim-machinery-api: spec.xr).
   # Clients read the kind from it before rendering; claim-machinery-api
   # refuses a render that is anything else, and tests/lint/template-xr.py
@@ -37,7 +36,7 @@ spec:
   # show every field. main.k's asserts stay the last line of defence.
   parameters:
     # Template selector: the lab decides the kind, the EnvironmentConfig and
-    # the factory (machinery-labul).
+    # the factory.
     - name: templateName
       title: Lab
       type: string
@@ -71,7 +70,7 @@ spec:
 
     # ---- baseos
     # The proxmoxvm EnvironmentConfig's `templates` table maps the OS to the
-    # template VMID (proxmoxvm >= v0.22.0; labul: rocky10 = 279). baseos only:
+    # template VMID (proxmoxvm >= v0.22.0). baseos only:
     # the other use cases' plays assume apt. main.k refuses rocky10 elsewhere.
     - name: os
       title: Operating System
@@ -201,7 +200,7 @@ spec:
           github-runner: [large, xlarge]
           rke2: [medium, large, xlarge]
 
-    # ---- who and where (stuttgart-things#4276, #4296)
+    # ---- who and where
     - name: owner
       title: Ordered For
       type: string
@@ -246,42 +245,6 @@ spec:
       hidden: true
       description: "empty = the lab's"
 
-  # Role profiles (claim-machinery-api#154): what a non-admin may order. The
-  # first profile that names one of the caller's roles applies; admins
-  # (backstage-platform) get the full template. Profiles only narrow. Values
-  # the order service sets itself (management_cluster, source_path, order_id,
-  # environment_config) are limited by enum/pattern, never fixed: the order
-  # service renders with the orderer's token, and a fixed field would drop its
-  # values. Bigger sizes and other use cases come later through unlock roles.
-  profiles:
-    # The staging team: the staging factory too (its verification orders run
-    # there). Before the general developer profile, so it wins for a member
-    # who also has backstage-developer.
-    - roles: [backstage-team-ai-personas]
-      parameters:
-        use_case: {enum: [baseos, kind]}
-        size: {enum: [small, medium]}
-        management_cluster: {enum: [machinery-labul, machinery-dev]}
-        environment_config: {enum: [labul]}
-        source_path: {pattern: '^clusters/labul/[a-z0-9/-]+-orders-xrs/[a-z0-9-]+\.yaml$'}
-        order_id: {pattern: '^ord-[0-9a-f]{12}$'}
-    # Every other developer: the lab's factory only.
-    - roles: [backstage-developer]
-      parameters:
-        use_case: {enum: [baseos, kind]}
-        size: {enum: [small, medium]}
-        management_cluster: {enum: [machinery-labul]}
-        environment_config: {enum: [labul]}
-        source_path: {pattern: '^clusters/labul/[a-z0-9/-]+-orders-xrs/[a-z0-9-]+\.yaml$'}
-        order_id: {pattern: '^ord-[0-9a-f]{12}$'}
-    # Everybody else who passes orderRoles (an unlock role such as order-vm,
-    # with or without a team): the developer's limits. Last, it catches every
-    # role.
-    - roles: ["*"]
-      parameters:
-        use_case: {enum: [baseos, kind]}
-        size: {enum: [small, medium]}
-        management_cluster: {enum: [machinery-labul]}
-        environment_config: {enum: [labul]}
-        source_path: {pattern: '^clusters/labul/[a-z0-9/-]+-orders-xrs/[a-z0-9-]+\.yaml$'}
-        order_id: {pattern: '^ord-[0-9a-f]{12}$'}
+  # Role profiles (what a non-admin role may order) are deployment-specific
+  # and belong in the deploying claim-machinery-api's profile file (object
+  # form template entry {source, name, profiles}), not in this module.

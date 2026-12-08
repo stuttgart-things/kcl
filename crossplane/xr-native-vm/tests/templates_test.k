@@ -29,9 +29,15 @@ test_template_xr = lambda {
     assert not _bad, "spec.xr: ${_bad}"
 }
 
-# no profile may widen or re-open templateName
-test_profiles_leave_template_name = lambda {
-    _bad = ["${n}: ${pr.roles}" for n in _LAB_TEMPLATES for pr in (_labTemplate(n).spec.profiles or []) if "templateName" in (pr.parameters or {})]
-    assert not _bad, "a profile limits templateName: ${_bad}"
+# No embedded role profiles: they are deployment-specific and belong in the
+# deploying claim-machinery-api's profile file (object form template entry).
+test_no_embedded_profiles = lambda {
+    _bad = [n for n in _LAB_TEMPLATES if "profiles" in _labTemplate(n).spec]
+    assert not _bad, "spec.profiles in: ${_bad}"
 }
 
+# Who may order at all: the unlock role order-vm is the way in for anybody
+# who is not a developer.
+test_order_roles = lambda {
+    assert _labTemplate("native-vm-labul-proxmox").spec.orderRoles == ["backstage-platform", "backstage-developer", "backstage-team-ai-personas", "order-vm"]
+}

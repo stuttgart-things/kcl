@@ -10,9 +10,8 @@ It writes the same XR as the hand-written buckets in
 against them (see [Tests](#tests)).
 
 ClaimTemplate: [`templates/minio-bucket.yaml`](templates/minio-bucket.yaml),
-`orderRoles: [backstage-platform, order-bucket]`. The platform team gets the
-full template; `order-bucket` is narrowed by a role profile (see
-[Role profile](#role-profile-order-bucket)).
+`orderRoles: [backstage-platform, backstage-developer, order-bucket]`. The
+template carries no role profiles (see [Role profiles](#role-profiles)).
 
 ## Output
 
@@ -56,27 +55,37 @@ Defined in stuttgart-things: `clusters/labda/vsphere/machinery-fleet-state/`
 `clusters/labul/proxmox/machinery-labul-fleet-state/providerconfigs.yaml` and
 `clusters/labul/proxmox/machinery-dev-fleet-state/providerconfigs.yaml` (`minio`).
 
-## Role profile `order-bucket`
+## Role profiles
 
-`order-bucket` is an unlock role for an automated release gate: a machine
-identity orders a throwaway bucket on the staging cluster, checks it and
-tears it down. claim-machinery-api (#154, v0.37.0+) enforces the profile for
-every non-admin caller holding the role; a value outside it gives **400**.
+The ClaimTemplate carries **no** `spec.profiles` (removed in 0.3.0). Role
+profiles -- what a non-admin role may order -- name deployment-specific values
+(management clusters, orders paths, ProviderConfigs), so they belong in the
+profile file of the claim-machinery-api that serves the template, not in this
+shared module. Since claim-machinery-api v0.45.0 a template entry there can be
+an object that pins the template and brings its own profiles, which replace the
+template's:
 
-| Parameter | Limit |
-|---|---|
-| `name` | `^kargo-verify-[a-z0-9-]+$` (plus the template's own pattern) |
-| `management_cluster` | `machinery-dev` only |
-| `provider_config` | `minio` only |
-| `deletion_policy` | `DeleteIfEmpty` only |
-| `user`, `access_name`, `secret_namespace`, `region` | hidden: the template's default |
-| `source_path` | the staging cluster's orders directory, `kargo-verify-*.yaml` |
-| `order_id` | `^ord-[0-9a-f]{12}$` |
+```yaml
+templates:
+  - source: https://raw.githubusercontent.com/stuttgart-things/kcl/xr-minio-bucket-<version>/crossplane/xr-minio-bucket/templates/minio-bucket.yaml
+    name: minio-bucket
+    profiles:
+      - roles: [<role>]
+        parameters:
+          management_cluster: {enum: [<cluster>]}
+          source_path: {pattern: '^<orders-dir>/[a-z0-9-]+\.yaml$'}
+          order_id: {pattern: '^ord-[0-9a-f]{12}$'}
+```
 
-`management_cluster`, `source_path` and `order_id` are set by
-machinery-order-service, so they are limited by enum or pattern and never
-`fixed` (claim-machinery-api replaces a non-admin's value for a fixed
-field). The platform team matches no profile and keeps the full template.
+Values the order service sets itself (`management_cluster`, `source_path`,
+`order_id`) should be limited by `enum` or `pattern`, never `fixed`
+(claim-machinery-api replaces a non-admin's value for a fixed field).
+
+**A deployment that lists this template as a plain URL entry, without
+profiles of its own, serves the full template to every role in `orderRoles`.**
+To refuse non-admin roles that no profile covers, enable
+`AUTH_REQUIRE_ROLE_COVERAGE` (claim-machinery-api v0.46.0+, see its README,
+"Role coverage").
 
 ## Teardown: what is deleted
 
@@ -130,6 +139,5 @@ kcl test ./...
   `deletionPolicy: Orphan` and no `metadata.namespace` (the hand-written ones
   carry a `namespace: default` that a cluster-scoped XR ignores).
 - `tests/refusals_test.k`: every refusal above, and the allowed combinations.
-- `tests/profiles_test.k`: golden test of the `order-bucket` profile -- the
-  gate, exactly one profile, its exact limits, that it only narrows, and the
-  name and path patterns with examples that pass and are refused.
+- `tests/template_test.k`: the template's `orderRoles`, and that it carries
+  no `spec.profiles`.

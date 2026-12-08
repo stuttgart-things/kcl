@@ -150,26 +150,36 @@ order that sends no size for them is refused, as `main.k` refuses it.
 `kcl import -m crd` (status removed). The module type-checks the XR against
 them but emits a plain dict, so schema defaults do not leak into the order.
 
-## Role profiles (native-vm-labul-proxmox)
+## Role profiles
 
-`templates/native-vm-labul-proxmox.yaml` carries `spec.profiles`
-(claim-machinery-api#154): what a non-admin may order through
-claim-machinery-api. Only `orderRoles` may order at all (developers, the
-staging team `backstage-team-ai-personas`, the unlock role `order-vm`; anybody else gets 403). The first
-profile naming one of the caller's roles applies, the `*` profile catches the
-rest; admins get the full template.
+The ClaimTemplates carry **no** `spec.profiles` (removed from
+`native-vm-labul-proxmox` in 0.7.0). Role profiles -- what a non-admin role may order -- name deployment-specific values
+(management clusters, orders paths, ProviderConfigs), so they belong in the
+profile file of the claim-machinery-api that serves the template, not in this
+shared module. Since claim-machinery-api v0.45.0 a template entry there can be
+an object that pins the template and brings its own profiles, which replace the
+template's:
 
-| Profile | use_case | size | management_cluster |
-|---|---|---|---|
-| `backstage-team-ai-personas` (first) | baseos, kind | small, medium | the factory and its staging cluster |
-| `backstage-developer` | baseos, kind | small, medium | the factory only |
-| `*` (everybody else past `orderRoles`) | baseos, kind | small, medium | the factory only |
+```yaml
+templates:
+  - source: https://raw.githubusercontent.com/stuttgart-things/kcl/xr-native-vm-<version>/crossplane/xr-native-vm/templates/native-vm-labul-proxmox.yaml
+    name: native-vm-labul-proxmox
+    profiles:
+      - roles: [<role>]
+        parameters:
+          management_cluster: {enum: [<cluster>]}
+          source_path: {pattern: '^<orders-dir>/[a-z0-9-]+\.yaml$'}
+          order_id: {pattern: '^ord-[0-9a-f]{12}$'}
+```
 
-All three limit the values the order service sets itself by enum or pattern, never
-by `fixed` (the order service renders with the orderer's token, so a fixed
-field would drop its values): `source_path` must name a file in an orders
-directory of the lab (`^clusters/labul/[a-z0-9/-]+-orders-xrs/[a-z0-9-]+\.yaml$`), `order_id`
-must look like one (`^ord-[0-9a-f]{12}$`), `environment_config` is the lab's.
-Larger sizes and other use cases are meant to come through unlock roles.
+Values the order service sets itself (`management_cluster`, `source_path`,
+`order_id`) should be limited by `enum` or `pattern`, never `fixed`
+(claim-machinery-api replaces a non-admin's value for a fixed field).
 
-`tests/profiles_test.k` is the golden test of these values (`kcl test ./...`).
+**A deployment that lists this template as a plain URL entry, without
+profiles of its own, serves the full template to every role in `orderRoles`.**
+To refuse non-admin roles that no profile covers, enable
+`AUTH_REQUIRE_ROLE_COVERAGE` (claim-machinery-api v0.46.0+, see its README,
+"Role coverage").
+
+`tests/templates_test.k` checks that no template carries `spec.profiles` (`kcl test ./...`).
