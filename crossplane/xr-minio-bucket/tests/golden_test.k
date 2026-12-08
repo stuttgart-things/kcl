@@ -67,6 +67,7 @@ test_golden_homerun2_visuals_without_bucket_policy = lambda {
 test_order = lambda {
     _xr = render.render({
         name = "mos-test1"
+        provider_config = "minio"
         deletion_policy = "DeleteIfEmpty"
         order_id = "ord-0123456789ab"
         requested_by = "user:default/patrick.hermann"
@@ -80,15 +81,16 @@ test_order = lambda {
     assert _xr.metadata.annotations["stuttgart-things.com/owner"] == "group:default/platform"
     assert _xr.metadata.annotations["stuttgart-things.com/source-path"] == "clusters/labda/vsphere/machinery-orders-xrs/mos-test1.yaml"
     assert _xr.spec.deletionPolicy == "DeleteIfEmpty"
-    assert _xr.spec.providerConfigRef.name == "minio-labda"
+    assert _xr.spec.providerConfigRef.name == "minio"
     assert "namespace" not in _xr.metadata
 }
 
-# Defaults: Orphan, LabDA MinIO, the orders directory of machinery, owner = orderer.
+# Defaults of a direct render: Orphan, ProviderConfig minio, the fallback
+# cluster's orders directory, owner = orderer.
 test_defaults = lambda {
     _xr = render.render({name = "bk1", requested_by = "user:default/x"})[0]
     assert _xr.spec.deletionPolicy == "Orphan"
-    assert _xr.spec.providerConfigRef.name == "minio-labda"
+    assert _xr.spec.providerConfigRef.name == "minio"
     assert _xr.metadata.annotations["stuttgart-things.com/source-path"] == "clusters/labda/vsphere/machinery-orders-xrs/minio-bk1.yaml"
     assert _xr.metadata.annotations["stuttgart-things.com/owner"] == "user:default/x"
     assert "labels" not in _xr.metadata

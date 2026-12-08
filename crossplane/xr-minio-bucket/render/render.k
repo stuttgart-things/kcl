@@ -23,16 +23,11 @@ _bool = lambda p: {str:}, k: str, fallback: bool -> bool {
     (str(_v).lower() in ["true", "1", "yes"]) if _isSet(_v) else fallback
 }
 
-# provider-minio ProviderConfigs. The NAME means the same MinIO on every
-# management cluster: `minio` is the LabUL MinIO (platform-sthings), on
-# machinery, machinery-labul and the staging cluster machinery-dev alike;
-# `minio-labda` is the LabDA MinIO (sthings-platform) and exists on machinery
-# only.
-PROVIDER_CONFIGS: {str:[str]} = {
-    "machinery" = ["minio-labda", "minio"]
-    "machinery-labul" = ["minio"]
-    "machinery-dev" = ["minio"]
-}
+# provider-minio ProviderConfigs: which exist on a management cluster, and
+# which MinIO each name means, is deployment-specific. The module only checks
+# the name; the deploying claim-machinery-api's profile file narrows it per
+# role. `minio` is the fallback for a direct `kcl run` without one.
+DEFAULT_PROVIDER_CONFIG = "minio"
 
 # Where each management cluster's orders live (one file per order, no
 # kustomization.yaml; the same directories as xr-native-vm).
@@ -61,13 +56,10 @@ render = lambda p: {str:} -> [{str:}] {
     # pattern above (no dots) already rules out.
     assert not _name.startswith("xn--") and not _name.startswith("sthree-"), "name must not start with xn-- or sthree-, got ${_name}"
 
+    # The order service always sets it; the fallback is for a direct `kcl run`.
     _cluster = _str(p, "management_cluster", "machinery")
-    _providerConfig = _str(p, "provider_config", "minio-labda")
-    assert _providerConfig in ["minio-labda", "minio"], "provider_config must be minio-labda or minio, got ${_providerConfig}"
-    # A management cluster not listed above is not checked: its
-    # ProviderConfigs are not known here.
-    _allowed = PROVIDER_CONFIGS[_cluster] if _cluster in PROVIDER_CONFIGS else [_providerConfig]
-    assert _providerConfig in _allowed, "provider_config ${_providerConfig} does not exist on ${_cluster} (there: ${', '.join(_allowed)})"
+    _providerConfig = _str(p, "provider_config", DEFAULT_PROVIDER_CONFIG)
+    assert regex.match(_providerConfig, r"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$") and len(_providerConfig) <= 253, "provider_config must be a Kubernetes object name (DNS-1123 subdomain), got ${_providerConfig}"
 
     _deletionPolicy = _str(p, "deletion_policy", "Orphan")
     assert _deletionPolicy != "DeleteAll", "deletion_policy DeleteAll is not offered by an order: it deletes every object in the bucket"
