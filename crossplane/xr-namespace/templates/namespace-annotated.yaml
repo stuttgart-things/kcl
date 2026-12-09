@@ -11,7 +11,7 @@ metadata:
 spec:
   type: xr-namespace
   source: oci://ghcr.io/stuttgart-things/xr-namespace
-  tag: 0.2.0
+  tag: 0.3.0
   # The XR every render of this template is (claim-machinery-api: spec.xr).
   # Order services (machinery-order-service) offer the template only on the
   # management clusters that take this kind; tests/lint/template-xr.py

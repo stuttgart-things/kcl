@@ -98,11 +98,43 @@ _deriveRaw = _deriveOpt if _deriveOpt != Undefined else (_params?.deriveReadines
 _deriveReadiness = _asBool(_deriveRaw, True)
 
 # Minimal Template - XRD-required fields plus the wrap-Object inputs.
+# Order metadata (machinery-order-service, harvester#927). The order service
+# sends order_id, management_cluster and source_path with every order, and
+# claim-machinery-api binds requested_by/owner where the template declares
+# them. The XR carries them as xr-minio-bucket's do: source-path is the file
+# the order lives in (deleting removes the file first; the service refuses an
+# XR without it), the order-id label lets the service find its XR through
+# machinery. A direct `kcl run` without them renders the XR as before.
+_orderId = option("order_id") or _params?.order_id or ""
+_managementCluster = option("management_cluster") or _params?.management_cluster or ""
+_sourcePath = option("source_path") or _params?.source_path or ""
+_requestedBy = option("requested_by") or _params?.requested_by or ""
+_owner = option("owner") or _params?.owner or _requestedBy
+_orderLabels: {str:str} = {"stuttgart-things.com/order-id" = _orderId} if _orderId else {}
+_orderAnnotations: {str:str} = {
+    if _managementCluster:
+        "stuttgart-things.com/management-cluster" = _managementCluster
+    if _sourcePath:
+        "stuttgart-things.com/source-path" = _sourcePath
+        # The orders do not prune: deleting is file first, then the XR.
+        "kustomize.toolkit.fluxcd.io/prune" = "disabled"
+    if _requestedBy:
+        "stuttgart-things.com/requested-by" = _requestedBy
+    if _owner:
+        "stuttgart-things.com/owner" = _owner
+    if _orderId:
+        "stuttgart-things.com/order-id" = _orderId
+}
+
 if _templateName == "minimal":
     ar.AnsibleRun {
         metadata = v1.ObjectMeta {
             name = _name
             namespace = _claimNamespace
+            if _orderLabels:
+                labels = _orderLabels
+            if _orderAnnotations:
+                annotations = _orderAnnotations
         }
         spec = ar.ResourcesStuttgartThingsComV1alpha1AnsibleRunSpec {
             pipelineRunName = _pipelineRunName
@@ -124,6 +156,10 @@ if _templateName == "baseos":
         metadata = v1.ObjectMeta {
             name = _name
             namespace = _claimNamespace
+            if _orderLabels:
+                labels = _orderLabels
+            if _orderAnnotations:
+                annotations = _orderAnnotations
         }
         spec = ar.ResourcesStuttgartThingsComV1alpha1AnsibleRunSpec {
             pipelineRunName = _pipelineRunName
@@ -146,6 +182,10 @@ if _templateName == "detailed":
         metadata = v1.ObjectMeta {
             name = _name
             namespace = _claimNamespace
+            if _orderLabels:
+                labels = _orderLabels
+            if _orderAnnotations:
+                annotations = _orderAnnotations
         }
         spec = ar.ResourcesStuttgartThingsComV1alpha1AnsibleRunSpec {
             pipelineRunName = _pipelineRunName
