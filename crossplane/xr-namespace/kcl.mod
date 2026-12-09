@@ -1,7 +1,7 @@
 [package]
 name = "xr-namespace"
 edition = "v0.11.2"
-version = "0.1.2"
+version = "0.2.0"
 
 [profile]
 entries = [
