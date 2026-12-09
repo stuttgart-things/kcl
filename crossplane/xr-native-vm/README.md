@@ -89,7 +89,7 @@ form can switch its render step to claim-machinery-api unchanged.
 | `os` | `ubuntu26` | baseos only: `ubuntu26` / `rocky10`, see OS |
 | `kind_workers` | `1` | kind |
 | `dev_features` | all | dev; list or comma-separated; `[]` = none |
-| `dev_go_version` | `1.27.4` | dev, feature go |
+| `dev_go_version` | `1.27.5` | dev, feature go |
 | `dev_kind_workers` | `3` | dev, feature kind |
 | `dev_kind_name` | `dev` | dev, feature kind |
 | `runner_labels` | – | github-runner, after `self-hosted,Linux,X64` |

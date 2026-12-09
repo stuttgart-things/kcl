@@ -51,6 +51,6 @@ test_management_cluster_has_no_default = lambda {
 
 # spec.tag is the module version (tests/lint/module-release.py).
 test_tag_matches_kcl_mod = lambda {
-    _bad = [n for n in _LAB_TEMPLATES if _labTemplate(n).spec.tag != "0.7.1"]
+    _bad = [n for n in _LAB_TEMPLATES if _labTemplate(n).spec.tag != "0.7.2"]
     assert not _bad, "spec.tag in: ${_bad}"
 }
