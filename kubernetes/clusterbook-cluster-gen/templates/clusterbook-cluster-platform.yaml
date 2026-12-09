@@ -14,7 +14,14 @@ metadata:
 spec:
   type: clusterbookcluster
   source: oci://ghcr.io/stuttgart-things/clusterbook-cluster-gen
-  tag: 0.7.1
+  tag: 0.8.0
+  # The XR every render of this template is (claim-machinery-api: spec.xr).
+  # Order services (machinery-order-service) offer the template only on the
+  # management clusters that take this kind; tests/lint/template-xr.py
+  # renders the template in CI to check it.
+  xr:
+    apiVersion: clusterbook.stuttgart-things.com/v1alpha1
+    kind: ClusterbookCluster
   parameters:
     - name: name
       title: Cluster Name
