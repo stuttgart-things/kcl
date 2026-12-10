@@ -17,7 +17,7 @@ metadata:
 spec:
   type: xr-minio-bucket
   source: oci://ghcr.io/stuttgart-things/xr-minio-bucket
-  tag: 0.4.1
+  tag: 0.4.2
   # The XR every render of this template is (claim-machinery-api: spec.xr).
   # Clients read the kind from it before rendering; claim-machinery-api
   # refuses a render that is anything else, and tests/lint/template-xr.py
@@ -36,20 +36,22 @@ spec:
     `{{ or .params.provider_config "minio" }}` (region `{{ or .params.region "us-east-1" }}`).
     {{- if ne (printf "%v" .params.user) "false" }}
 
-    Its user `{{ .params.name }}-{{ or .params.access_name "writer" }}` may do everything
-    on this bucket and nothing else. The keys are in Secret
+    **Access keys.** User `{{ .params.name }}-{{ or .params.access_name "writer" }}` may do everything
+    on this bucket and nothing else. Its keys (`AWS_ACCESS_KEY_ID`,
+    `AWS_SECRET_ACCESS_KEY`) are in Secret
     `{{ or .params.secret_namespace "default" }}/{{ .params.name }}` on management cluster
-    `{{ .cluster.name }}`:
+    `{{ .cluster.name }}`, never in this text or the order.
+
+    Reading them needs a role that may read Secrets in namespace
+    `{{ or .params.secret_namespace "default" }}` there; a read-only (view) role may not. Without
+    one, ask the platform team for the keys. With one:
 
     ```bash
-    kubectl -n {{ or .params.secret_namespace "default" }} get secret {{ .params.name }} -o jsonpath='{.data}'
+    kubectl -n {{ or .params.secret_namespace "default" }} get secret {{ .params.name }} -o json | jq -r '.data | map_values(@base64d)'
     ```
-
-    Reading it needs a role that may read Secrets there; otherwise ask the
-    platform team.
     {{- end }}
 
-    Deletion policy `{{ or .params.deletion_policy "Orphan" }}`: a teardown removes the
+    **Teardown.** Deletion policy `{{ or .params.deletion_policy "Orphan" }}`: a teardown removes the
     user, the policy and the key Secret;
     {{- if eq (or .params.deletion_policy "Orphan") "Orphan" }} the bucket and its data stay
     on the MinIO.{{ else }} an empty bucket is removed, one with objects stays.{{ end }}
