@@ -103,3 +103,25 @@ test_no_user = lambda {
     assert "access" not in render.render({name = "bk1", user = False})[0].spec
     assert "access" not in render.render({name = "bk1", user = "false"})[0].spec
 }
+
+# Vault (storage/minio v0.3.0 access[].vault): on by default for a
+# user-owned bucket with a user, entry users/<owner name>/<bucket>.
+test_vault_for_user_owner = lambda {
+    _a = render.render({name = "dev-b", requested_by = "user:default/mcfly", management_cluster = "machinery-dev"})[0].spec.access[0]
+    assert _a.vault == {mount = "minio-buckets", path = "users/mcfly/dev-b"}, "${_a}"
+    _b = render.render({name = "dev-b", requested_by = "user:default/sthings", owner = "user:default/mcfly", vault_mount = "kv-buckets", management_cluster = "machinery-labul"})[0].spec.access[0]
+    assert _b.vault == {mount = "kv-buckets", path = "users/mcfly/dev-b"}, "${_b}"
+}
+
+# No vault: off by parameter (also as the -D string), a group owner, no owner
+# at all, LabDA's machinery (another ZITADEL), or no user (then there is no
+# access entry).
+test_vault_off = lambda {
+    _dev = {name = "dev-b", requested_by = "user:default/mcfly", management_cluster = "machinery-dev"}
+    assert "vault" not in render.render(_dev | {vault = "false"})[0].spec.access[0]
+    assert "vault" not in render.render(_dev | {vault = False})[0].spec.access[0]
+    assert "vault" not in render.render(_dev | {owner = "group:default/platform"})[0].spec.access[0]
+    assert "vault" not in render.render({name = "dev-b", management_cluster = "machinery-dev"})[0].spec.access[0]
+    assert "vault" not in render.render(_dev | {management_cluster = "machinery"})[0].spec.access[0]
+    assert "access" not in render.render(_dev | {user = False})[0].spec
+}

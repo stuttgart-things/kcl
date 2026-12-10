@@ -28,12 +28,33 @@ One `MinioBucket` (cluster-scoped, so no namespace), named after the bucket:
 | `spec.bucketName` | `name` |
 | `spec.deletionPolicy` | `deletion_policy`, **always written**, also the default `Orphan` |
 | `spec.access` | with `user` (default): one entry `writer`, `scope: bucket`, keys in Secret `default/<name>` |
+| `spec.access[0].vault` | with `vault` (default) on `machinery-labul`/`machinery-dev` and an owner `user:…/<name>`: `{mount: <vault_mount>, path: users/<name>/<bucket>}` (storage/minio v0.3.0+) |
 
 Orders directories: `machinery` → `clusters/labda/vsphere/machinery-orders-xrs`,
 `machinery-labul` → `clusters/labul/proxmox/machinery-labul-orders-xrs`,
 `machinery-dev` → `clusters/labul/proxmox/machinery-dev-orders-xrs`. Another
 management cluster needs `source_path` (machinery-order-service always sets it
 from the ManagementCluster's `ordersPath`).
+
+## Keys in Vault
+
+From 0.6.0, a user-owned bucket on LabUL's management clusters also gets its
+writer's keys in Vault: `access[0].vault` makes the Composition
+(crossplane-configurations `storage/minio` v0.3.0+) compose a `VaultSecretSet`.
+That set copies the key Secret to `minio-buckets/users/<owner name>/<bucket>`
+on the LabUL infra Vault, keeps it in sync and removes it with the XR. The
+owner reads it after an OIDC login with role `developer` (stuttgart-things
+`vault-minio-buckets`, policy `minio-buckets-owner`).
+
+- **When:** only on `machinery-labul` and `machinery-dev` (`VAULT_CLUSTERS`).
+  There the owner's name is the same person as in that Vault's OIDC login.
+  LabDA has its own ZITADEL, so its users stay with the Secret.
+- **Off:** with `vault: false`, a group owner (Vault has no groups claim
+  yet), or `user: false`.
+- **Usage text:** it names the entry, a Vault link and `vault`/`vals`
+  commands. The ManagementCluster's `spec.usageValues` `vault.addr` turns
+  this on, and machinery-order-service needs `.order.ownerKind`/`ownerName`
+  (v0.29.0+). Without them the text names the Secret, as before.
 
 ## ProviderConfig
 

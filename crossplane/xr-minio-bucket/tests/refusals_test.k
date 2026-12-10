@@ -57,3 +57,12 @@ test_machinery_dev = lambda {
     _got = render.render({name = "bk1", management_cluster = "machinery-dev", provider_config = "minio"})
     assert _got[0].metadata.annotations["stuttgart-things.com/source-path"] == "clusters/labul/proxmox/machinery-dev-orders-xrs/minio-bk1.yaml", "${_got[0].metadata.annotations}"
 }
+
+# A Vault path segment from the owner name, and the mount, stay plain.
+test_refuses_bad_vault_names = lambda {
+    assert _refused({name = "dev-b", owner = "user:default/a..b", management_cluster = "machinery-dev"})
+    assert _refused({name = "dev-b", owner = "user:default/-x", management_cluster = "machinery-labul"})
+    assert _refused({name = "dev-b", requested_by = "user:default/mcfly", vault_mount = "kv/x"})
+    # vault off: the owner name is not a path, so it is not checked
+    assert not _refused({name = "dev-b", owner = "user:default/a..b", management_cluster = "machinery-dev", vault = False})
+}
