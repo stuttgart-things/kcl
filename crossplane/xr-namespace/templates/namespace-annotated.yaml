@@ -11,7 +11,7 @@ metadata:
 spec:
   type: xr-namespace
   source: oci://ghcr.io/stuttgart-things/xr-namespace
-  tag: 0.3.0
+  tag: 0.3.1
   # The XR every render of this template is (claim-machinery-api: spec.xr).
   # Order services (machinery-order-service) offer the template only on the
   # management clusters that take this kind; tests/lint/template-xr.py
@@ -19,6 +19,25 @@ spec:
   xr:
     apiVersion: resources.stuttgart-things.com/v1alpha1
     kind: ManagedNamespace
+  # How to use what an order of this template built (claim-machinery-api
+  # spec.usage, #198): Markdown, Go text/template over .order, .params, .xr,
+  # .live, .cluster. machinery-order-service puts it before the management
+  # cluster's part (login, links) and the runtime part. No secrets in it.
+  usage: |
+    Namespace `{{ .params.name }}` on the cluster behind ProviderConfig
+    `{{ or .params.providerConfig "in-cluster" }}`, managed by {{ .xr.kind }} `{{ .xr.name }}`.
+
+    ```bash
+    kubectl get namespace {{ .params.name }}
+    kubectl -n {{ .params.name }} get all
+    ```
+
+    The namespace brings no RBAC of its own: what you may do in it is your
+    role on that cluster.
+    {{- with .params.annotations }}
+
+    Annotations set on it: `{{ . }}`.
+    {{- end }}
   parameters:
     # Template selector
     - name: templateName
