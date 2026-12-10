@@ -17,7 +17,7 @@ metadata:
 spec:
   type: xr-minio-bucket
   source: oci://ghcr.io/stuttgart-things/xr-minio-bucket
-  tag: 0.4.0
+  tag: 0.4.1
   # The XR every render of this template is (claim-machinery-api: spec.xr).
   # Clients read the kind from it before rendering; claim-machinery-api
   # refuses a render that is anything else, and tests/lint/template-xr.py
@@ -25,6 +25,34 @@ spec:
   xr:
     apiVersion: storage.stuttgart-things.com/v1alpha1
     kind: MinioBucket
+  # How to use what an order of this template built (claim-machinery-api
+  # spec.usage, #198): Markdown, Go text/template over .order, .params, .xr,
+  # .live, .cluster. machinery-order-service puts it before the management
+  # cluster's part (MinIO endpoint, login) and the runtime part. No secrets
+  # in it, only where they are. .params holds what the order sent, not the
+  # defaults: hence `or <default>`.
+  usage: |
+    S3 bucket `{{ .params.name }}` on the MinIO behind ProviderConfig
+    `{{ or .params.provider_config "minio" }}` (region `{{ or .params.region "us-east-1" }}`).
+    {{- if ne (printf "%v" .params.user) "false" }}
+
+    Its user `{{ .params.name }}-{{ or .params.access_name "writer" }}` may do everything
+    on this bucket and nothing else. The keys are in Secret
+    `{{ or .params.secret_namespace "default" }}/{{ .params.name }}` on management cluster
+    `{{ .cluster.name }}`:
+
+    ```bash
+    kubectl -n {{ or .params.secret_namespace "default" }} get secret {{ .params.name }} -o jsonpath='{.data}'
+    ```
+
+    Reading it needs a role that may read Secrets there; otherwise ask the
+    platform team.
+    {{- end }}
+
+    Deletion policy `{{ or .params.deletion_policy "Orphan" }}`: a teardown removes the
+    user, the policy and the key Secret;
+    {{- if eq (or .params.deletion_policy "Orphan") "Orphan" }} the bucket and its data stay
+    on the MinIO.{{ else }} an empty bucket is removed, one with objects stays.{{ end }}
   # Who may order at all; anybody else gets 403. Admins (AUTH_ADMIN_ROLES)
   # may order anyway.
   orderRoles:

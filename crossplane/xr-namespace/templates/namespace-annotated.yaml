@@ -25,7 +25,7 @@ spec:
   # cluster's part (login, links) and the runtime part. No secrets in it.
   usage: |
     Namespace `{{ .params.name }}` on the cluster behind ProviderConfig
-    `{{ .params.providerConfig }}`, managed by {{ .xr.kind }} `{{ .xr.name }}`.
+    `{{ or .params.providerConfig "in-cluster" }}`, managed by {{ .xr.kind }} `{{ .xr.name }}`.
 
     ```bash
     kubectl get namespace {{ .params.name }}
