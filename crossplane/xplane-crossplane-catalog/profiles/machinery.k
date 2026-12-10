@@ -76,6 +76,13 @@ import ..schema as s
 # v0.21.0 -> v0.22.0 (#591), which passes the environment's oidc.zitadel.orgId
 # to the client: the narrow ZITADEL key of machinery-labul may not list orgs.
 # cluster's new dependsOn floor zitadel-oidc-client >=v0.3.0 is the pin below.
+#
+# 0.49.0 (2026-12-10, crossplane-configurations#596/#597): minio v0.2.1 ->
+# v0.3.0 -- access[].vault composes a VaultSecretSet that puts the entry's
+# keys into Vault (xr-minio-bucket 0.6.0 sets it for user owners on LabUL).
+# Additive, opt-in per entry. No new dependsOn: vault-secrets (the
+# VaultSecretSet XRD) is a precondition of the field only, and arrives
+# through cluster's dependsOn (installed on machinery-labul/-dev and LabDA).
 machinery: s.Profile = {
     crossplaneVersion = "2.4.2"
     packages = [
@@ -840,7 +847,7 @@ machinery: s.Profile = {
         s.Package {
             kind = "Configuration"
             name = "stuttgart-things-crossplane-configurations-minio"
-            package = "ghcr.io/stuttgart-things/crossplane-configurations/minio:v0.2.1"
+            package = "ghcr.io/stuttgart-things/crossplane-configurations/minio:v0.3.0"
         }
         # zitadel-oidc-client (crossplane-configurations#575/#576): one ZITADEL
         # OIDC app per XR, client ID + secret to Vault -- e.g. the Argo CD login
