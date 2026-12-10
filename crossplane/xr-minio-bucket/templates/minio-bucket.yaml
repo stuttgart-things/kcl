@@ -17,7 +17,7 @@ metadata:
 spec:
   type: xr-minio-bucket
   source: oci://ghcr.io/stuttgart-things/xr-minio-bucket
-  tag: 0.5.0
+  tag: 0.6.0
   # The XR every render of this template is (claim-machinery-api: spec.xr).
   # Clients read the kind from it before rendering; claim-machinery-api
   # refuses a render that is anything else, and tests/lint/template-xr.py
@@ -37,15 +37,40 @@ spec:
   # them the text names placeholders.
   usage: |
     {{- $pc := or .params.provider_config "minio" }}
-    {{- $endpoint := "" }}{{ $console := "" }}
+    {{- $endpoint := "" }}{{ $console := "" }}{{ $vaultAddr := "" }}
     {{- with .cluster.values }}
     {{- $endpoint = index . (printf "%s.endpoint" $pc) }}
     {{- $console = index . (printf "%s.console" $pc) }}
-    {{- end -}}
+    {{- $vaultAddr = index . "vault.addr" }}
+    {{- end }}
+    {{- $user := ne (printf "%v" .params.user) "false" }}
+    {{- $vault := and $user $vaultAddr (ne (printf "%v" .params.vault) "false") (eq (printf "%v" .order.ownerKind) "user") }}
+    {{- $mount := or .params.vault_mount "minio-buckets" }}
+    {{- $entry := printf "users/%v/%v" .order.ownerName .params.name -}}
     S3 bucket **`{{ .params.name }}`**
     {{- with $endpoint }} on `{{ . }}`{{ end }} (region `{{ or .params.region "us-east-1" }}`).
     {{- with $console }} [Open it in the MinIO console]({{ . }}/browser/{{ $.params.name }}).{{ end }}
-    {{- if ne (printf "%v" .params.user) "false" }}
+    {{- if $vault }}
+
+    **Access keys.** User `{{ .params.name }}-{{ or .params.access_name "writer" }}` may do
+    everything on this bucket and nothing else. Its keys are in Vault, readable
+    by you (`{{ .order.ownerName }}`) only: entry `{{ $entry }}` on mount `{{ $mount }}`
+    ([open it]({{ $vaultAddr }}/ui/vault/secrets/{{ $mount }}/kv/list/users/{{ .order.ownerName }}/)),
+    with `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_ENDPOINT_URL`,
+    `AWS_REGION` and `BUCKET`. They appear a minute or so after the order is
+    Ready.
+
+    Log in to [Vault]({{ $vaultAddr }}) with method **OIDC**, role `developer`
+    (needs the ZITADEL role `vault-developer`), copy the token from the user
+    menu, then:
+
+    ```bash
+    export VAULT_ADDR={{ $vaultAddr }} VAULT_TOKEN=<copied token>
+    eval "$(vault kv get -mount={{ $mount }} -format=json {{ $entry }} \
+      | jq -r '.data.data | to_entries[] | "export \(.key)=\(.value)"')"
+    # or one value with vals: vals get ref+vault://{{ $mount }}/data/{{ $entry }}#AWS_SECRET_ACCESS_KEY
+    ```
+    {{- else if $user }}
 
     **Access keys.** User `{{ .params.name }}-{{ or .params.access_name "writer" }}` may do
     everything on this bucket and nothing else. Its keys (`AWS_ACCESS_KEY_ID`,
@@ -59,6 +84,8 @@ spec:
     eval "$(kubectl -n {{ or .params.secret_namespace "default" }} get secret {{ .params.name }} -o json \
       | jq -r '.data | to_entries[] | "export \(.key)=\(.value | @base64d)"')"
     ```
+    {{- end }}
+    {{- if $user }}
 
     **MinIO client (`mc`).**
 
@@ -84,19 +111,24 @@ spec:
     A teardown deletes the bucket only when it is empty.
     {{- end }}
   platformUsage: |
+    {{- $vaultAddr := "" }}{{ with .cluster.values }}{{ $vaultAddr = index . "vault.addr" }}{{ end }}
+    {{- $user := ne (printf "%v" .params.user) "false" }}
+    {{- $vault := and $user $vaultAddr (ne (printf "%v" .params.vault) "false") (eq (printf "%v" .order.ownerKind) "user") }}
     MinioBucket XR `{{ .params.name }}` (xr-minio-bucket, crossplane-configurations
     storage/minio) through ProviderConfig `{{ or .params.provider_config "minio" }}`
     on `{{ .cluster.name }}`, region `{{ or .params.region "us-east-1" }}`.
-    {{- if ne (printf "%v" .params.user) "false" }}
+    {{- if $user }}
     With it: user `{{ .params.name }}-{{ or .params.access_name "writer" }}`, a policy
     on this bucket only, and key Secret
-    `{{ or .params.secret_namespace "default" }}/{{ .params.name }}`.
+    `{{ or .params.secret_namespace "default" }}/{{ .params.name }}`
+    {{- if $vault }}, copied by VaultSecretSet `{{ or .params.secret_namespace "default" }}/{{ .params.name }}-{{ or .params.access_name "writer" }}`
+    to `{{ or .params.vault_mount "minio-buckets" }}/users/{{ .order.ownerName }}/{{ .params.name }}` on {{ $vaultAddr }}{{ end }}.
     {{- else }}
     No user, policy or key Secret (`user: false`).
     {{- end }}
 
     **Teardown.** Deletion policy `{{ or .params.deletion_policy "Orphan" }}`:
-    {{- if ne (printf "%v" .params.user) "false" }} the user, the policy and the key Secret go;{{ end }}
+    {{- if $user }} the user, the policy and the key Secret go{{ if $vault }}, and the Vault entry{{ end }};{{ end }}
     {{- if eq (or .params.deletion_policy "Orphan") "Orphan" }} the bucket and its data stay
     on the MinIO.{{ else }} an empty bucket is removed, one with objects stays
     (MinIO BucketNotEmpty) and the teardown waits.{{ end }}
@@ -154,6 +186,24 @@ spec:
       type: boolean
       default: true
       description: "Create user <name>-writer (every operation on this bucket) with its keys in Secret default/<name> on the management cluster"
+
+    # The keys into Vault as well (storage/minio v0.3.0 access[].vault), on
+    # LabUL's management clusters for a user-owned bucket: entry
+    # users/<owner name>/<name> on vault_mount, readable by the owner after
+    # an OIDC login. Group owners and LabDA keep the Secret only.
+    - name: vault
+      title: Keys in Vault
+      type: boolean
+      default: true
+      description: "Also put the writer's keys into Vault (minio-buckets/users/<owner>/<name>) for the owner to read, on LabUL's management clusters for a user owner"
+
+    - name: vault_mount
+      title: Vault Mount
+      type: string
+      default: minio-buckets
+      hidden: true
+      pattern: "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
+      description: "KV v2 mount of the key entry"
 
     # ---- who and where
     - name: owner

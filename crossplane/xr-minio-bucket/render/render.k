@@ -46,6 +46,31 @@ ORDERS_DIRS: {str:str} = {
 # needs it writes the XR by hand.
 DELETION_POLICIES = ["Orphan", "DeleteIfEmpty"]
 
+# Where the keys of a user-owned bucket also land (crossplane-configurations
+# storage/minio v0.3.0, access[].vault): a KV v2 mount on the LabUL infra
+# Vault, entry users/<owner name>/<bucket>, which the owner reads after an
+# OIDC login (stuttgart-things vault-minio-buckets, policy
+# minio-buckets-owner). Written by the VaultSecretSet the Composition
+# composes, through the ClusterProviderConfig vault-cluster-secrets (the
+# XRD's default).
+DEFAULT_VAULT_MOUNT = "minio-buckets"
+
+# Only where the owner's name means the same person as in that Vault's OIDC
+# login: LabUL's management clusters (LabUL ZITADEL). LabDA's machinery has
+# its own ZITADEL, so a LabDA user `x` would land on users/x of the LabUL
+# Vault, readable by LabUL's `x`. Elsewhere the keys stay in the Secret only.
+VAULT_CLUSTERS = ["machinery-labul", "machinery-dev"]
+
+# [kind:][namespace/]name -> (kind lower-case, name); the same split
+# machinery-order-service gives usage templates as .order.ownerKind/-Name.
+_refKind = lambda ref: str -> str {
+    ref.split(":")[0].lower() if ":" in ref else ""
+}
+_refName = lambda ref: str -> str {
+    _r = ref.split(":", 1)[1] if ":" in ref else ref
+    _r.split("/")[-1]
+}
+
 render = lambda p: {str:} -> [{str:}] {
     _name = _str(p, "name", "demo-bucket")
     # 3-50, not S3's 63: machinery-order-service names the order file after it
@@ -79,6 +104,16 @@ render = lambda p: {str:} -> [{str:}] {
     _requestedBy = _str(p, "requested_by", "")
     _owner = _str(p, "owner", _requestedBy)
     _orderId = _str(p, "order_id", "")
+
+    # The keys into Vault as well: on by default for a user-owned bucket with
+    # a user, path users/<owner name>/<bucket>. Group owners stay without
+    # until Vault can match groups (no groups claim from ZITADEL yet).
+    _vaultMount = _str(p, "vault_mount", DEFAULT_VAULT_MOUNT)
+    assert regex.match(_vaultMount, r"^[a-zA-Z0-9][a-zA-Z0-9_-]*$"), "vault_mount must be a-z, A-Z, 0-9, _ and -, got ${_vaultMount}"
+    _ownerName = _refName(_owner)
+    _vault = _user and _bool(p, "vault", True) and _cluster in VAULT_CLUSTERS and _refKind(_owner) == "user" and _ownerName != ""
+    if _vault:
+        assert regex.match(_ownerName, r"^[a-zA-Z0-9][a-zA-Z0-9_.-]*$") and ".." not in _ownerName, "owner name must be a-z, A-Z, 0-9, _, . and - for its Vault path, got ${_ownerName}"
 
     _xr = {
         apiVersion = "storage.stuttgart-things.com/v1alpha1"
@@ -120,6 +155,14 @@ render = lambda p: {str:} -> [{str:}] {
                         name = _name
                         namespace = _secretNamespace
                     }
+                    if _vault:
+                        # The same keys (plus bucket, region, endpoint) in
+                        # Vault for the owner; follows the Secret, goes with
+                        # the XR.
+                        vault = {
+                            mount = _vaultMount
+                            path = "users/${_ownerName}/${_name}"
+                        }
                 }]
         }
     }

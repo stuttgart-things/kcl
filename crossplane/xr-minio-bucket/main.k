@@ -28,6 +28,8 @@ _KEYS = [
     "requested_by"
     "owner"
     "order_id"
+    "vault"
+    "vault_mount"
 ]
 
 # -D first, then params.

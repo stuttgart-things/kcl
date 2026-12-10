@@ -38,5 +38,5 @@ test_management_cluster_has_no_default = lambda {
 
 # spec.tag is the module version (tests/lint/module-release.py).
 test_tag_matches_kcl_mod = lambda {
-    assert _tmpl.spec.tag == "0.5.0"
+    assert _tmpl.spec.tag == "0.6.0"
 }
