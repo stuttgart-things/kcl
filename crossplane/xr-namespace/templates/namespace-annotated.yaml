@@ -11,7 +11,7 @@ metadata:
 spec:
   type: xr-namespace
   source: oci://ghcr.io/stuttgart-things/xr-namespace
-  tag: 0.3.1
+  tag: 0.4.0
   # The XR every render of this template is (claim-machinery-api: spec.xr).
   # Order services (machinery-order-service) offer the template only on the
   # management clusters that take this kind; tests/lint/template-xr.py
@@ -20,12 +20,12 @@ spec:
     apiVersion: resources.stuttgart-things.com/v1alpha1
     kind: ManagedNamespace
   # How to use what an order of this template built (claim-machinery-api
-  # spec.usage, #198): Markdown, Go text/template over .order, .params, .xr,
-  # .live, .cluster. machinery-order-service puts it before the management
-  # cluster's part (login, links) and the runtime part. No secrets in it.
+  # spec.usage / spec.platformUsage): Markdown, Go text/template over .order,
+  # .params, .xr, .live, .cluster. machinery-order-service shows `usage` to
+  # everyone who may see the order and `platformUsage` only to the platform
+  # (admins, USAGE_PLATFORM_ROLES). No secrets in either.
   usage: |
-    Namespace `{{ .params.name }}` on the cluster behind ProviderConfig
-    `{{ or .params.providerConfig "in-cluster" }}`, managed by {{ .xr.kind }} `{{ .xr.name }}`.
+    Namespace `{{ .params.name }}` on cluster `{{ or .params.providerConfig "in-cluster" }}`.
 
     ```bash
     kubectl get namespace {{ .params.name }}
@@ -38,6 +38,31 @@ spec:
 
     Annotations set on it: `{{ . }}`.
     {{- end }}
+
+    A teardown deletes the namespace **and everything in it**.
+  platformUsage: |
+    ManagedNamespace XR `{{ .xr.name }}` (namespace `{{ or .params.claimNamespace "default" }}`
+    on `{{ .cluster.name }}`; xr-namespace, crossplane-configurations
+    k8s/namespace) through (Cluster)ProviderConfig `{{ or .params.providerConfig "in-cluster" }}`.
+    {{- with .params.annotations }}
+    Annotations from the order: `{{ . }}`.
+    {{- end }}
+
+    The Composition owns the Namespace (`managementPolicies: ['*']`): an
+    existing Namespace of that name is taken over, and its labels and
+    annotations follow the XR.
+
+    **Teardown.** Deleting the XR deletes the Namespace with all its
+    contents. xr-namespace refuses reserved names (system, Rancher, Harvester,
+    Longhorn; `guard/guard.k`), not other teams' namespaces: check the name
+    before merging the order's pull request.
+  # Who may order at all (admins always). Names the cluster owns are refused
+  # in main.k; role profiles (which clusters/ProviderConfigs a role may pick)
+  # belong in the deploying claim-machinery-api's profile file.
+  orderRoles:
+    - backstage-platform
+    - backstage-developer
+    - order-namespace
   parameters:
     # Template selector
     - name: templateName

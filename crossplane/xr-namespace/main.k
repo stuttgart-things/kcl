@@ -12,6 +12,7 @@ annotated : namespace name + target cluster + a generic, user-defined set of
 
 import k8s.apimachinery.pkg.apis.meta.v1 as v1
 import v1alpha1.resources_stuttgart_things_com_v1alpha1_managed_namespace as ns
+import guard
 
 # Read parameters from CLI or fallback to defaults
 _params = option("params") or {}
@@ -25,6 +26,11 @@ _templateName = option("templateName") or _params?.templateName or "minimal"
 _name = _spec?.name or option("name") or _params?.name or "demo-ns"
 _claimNamespace = _spec?.claimNamespace or option("claimNamespace") or _params?.claimNamespace or "default"
 _providerConfig = _spec?.providerConfigRef or option("providerConfig") or _params?.providerConfig or "in-cluster"
+
+# The Composition owns the Namespace and a teardown deletes it with all its
+# contents, and developers may order (orderRoles): names that belong to the
+# cluster itself are refused for everyone (guard/guard.k).
+assert not guard.reserved(_name), "namespace ${_name} is reserved (system, Rancher, Harvester or Longhorn); an order would take it over and its teardown delete it"
 
 # Generic annotations applied to the Namespace.
 # Accepts either a native map (from `params` / `-D annotations='{...}'`) or a

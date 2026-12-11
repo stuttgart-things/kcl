@@ -13,7 +13,7 @@ which declaratively creates/adopts a `Namespace` on a target cluster via the
 
 ```bash
 # minimal - just a name and a target cluster
-kcl run oci://ghcr.io/stuttgart-things/xr-namespace --tag 0.3.1 \
+kcl run oci://ghcr.io/stuttgart-things/xr-namespace --tag 0.4.0 \
   -D templateName=minimal -D name=team-alpha -D providerConfig=in-cluster
 ```
 
@@ -21,7 +21,7 @@ kcl run oci://ghcr.io/stuttgart-things/xr-namespace --tag 0.3.1 \
 # annotated - generic annotations as a comma-separated key=value string.
 # Reproduces the Harvester `vms` case (assign the namespace to the Rancher
 # "Default" project so the UI lists the VMs running in it):
-kcl run oci://ghcr.io/stuttgart-things/xr-namespace --tag 0.3.1 \
+kcl run oci://ghcr.io/stuttgart-things/xr-namespace --tag 0.4.0 \
   -D templateName=annotated -D name=vms -D providerConfig=harvester \
   -D annotations='field.cattle.io/projectId=c-cxgxd:p-sfgv4'
 ```
@@ -32,3 +32,36 @@ object) on purpose: the claim-machinery API renders OCI modules via `kcl -D
 key=value` and cannot round-trip object params, so a string is parsed in
 `main.k` instead. `providerConfig` is free text (no fixed enum) so profiles can
 target a ProviderConfig that isn't in the common list.
+
+## Who may order, and reserved names (0.4.0)
+
+Both ClaimTemplates carry `orderRoles: [backstage-platform,
+backstage-developer, order-namespace]`; admins may always order. Which
+clusters (`providerConfig`) a role may pick belongs in the deploying
+claim-machinery-api's profile file, not in this module.
+
+The Composition **owns** the Namespace (`managementPolicies: ['*']`): an
+existing Namespace of the same name is taken over, and deleting the XR --
+every teardown -- deletes the Namespace with all its contents. So `main.k`
+refuses names that belong to the cluster itself, for every caller
+([`guard/guard.k`](guard/guard.k)): `default`, `local`, `kube-system` and the
+other system namespaces, the prefixes `kube-`, `cattle-`, `fleet-`,
+`rancher-`, `harvester-`, `longhorn-`, Rancher's `c-`, `p-`, `u-`, `user-`, and
+anything ending in `-system`.
+
+It does **not** refuse another team's namespace: this module cannot know
+which exist. That stays the reviewer's check in the order's pull request
+(the platform usage part says so).
+
+## Usage text
+
+`spec.usage` (everyone who may see the order): the namespace, the target
+cluster, `kubectl`, and that a teardown deletes everything in it.
+`spec.platformUsage` (admins, `USAGE_PLATFORM_ROLES`; machinery-order-service
+v0.28.0+, claim-machinery-api v0.51.0+): the XR, the Composition's takeover
+and the teardown check.
+
+## Tests
+
+`kcl test ./...`: `guard/guard_test.k` (reserved and allowed names),
+`tests/template_test.k` (orderRoles, usage parts, tag = kcl.mod version).
