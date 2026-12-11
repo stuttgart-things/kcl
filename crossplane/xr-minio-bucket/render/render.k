@@ -46,11 +46,13 @@ ORDERS_DIRS: {str:str} = {
 # needs it writes the XR by hand.
 DELETION_POLICIES = ["Orphan", "DeleteIfEmpty"]
 
-# Where the keys of a user-owned bucket also land (crossplane-configurations
+# Where the keys of a bucket also land (crossplane-configurations
 # storage/minio v0.3.0, access[].vault): a KV v2 mount on the LabUL infra
-# Vault, entry users/<owner name>/<bucket>, which the owner reads after an
-# OIDC login (stuttgart-things vault-minio-buckets, policy
-# minio-buckets-owner). Written by the VaultSecretSet the Composition
+# Vault, entry users/<owner name>/<bucket> for a user owner (read by them
+# after an OIDC login, policy minio-buckets-owner) or groups/<team>/<bucket>
+# for a team owner (0.7.0; read by the team's members through the external
+# group team-<team>, policy minio-buckets-team-<team>; stuttgart-things
+# vault-minio-buckets). Written by the VaultSecretSet the Composition
 # composes, through the ClusterProviderConfig vault-cluster-secrets (the
 # XRD's default).
 DEFAULT_VAULT_MOUNT = "minio-buckets"
@@ -105,13 +107,14 @@ render = lambda p: {str:} -> [{str:}] {
     _owner = _str(p, "owner", _requestedBy)
     _orderId = _str(p, "order_id", "")
 
-    # The keys into Vault as well: on by default for a user-owned bucket with
-    # a user, path users/<owner name>/<bucket>. Group owners stay without
-    # until Vault can match groups (no groups claim from ZITADEL yet).
+    # The keys into Vault as well: on by default for a bucket with a user
+    # whose owner is a user (users/<name>/<bucket>) or a group
+    # (groups/<team>/<bucket>, 0.7.0).
     _vaultMount = _str(p, "vault_mount", DEFAULT_VAULT_MOUNT)
     assert regex.match(_vaultMount, r"^[a-zA-Z0-9][a-zA-Z0-9_-]*$"), "vault_mount must be a-z, A-Z, 0-9, _ and -, got ${_vaultMount}"
     _ownerName = _refName(_owner)
-    _vault = _user and _bool(p, "vault", True) and _cluster in VAULT_CLUSTERS and _refKind(_owner) == "user" and _ownerName != ""
+    _ownerKind = _refKind(_owner)
+    _vault = _user and _bool(p, "vault", True) and _cluster in VAULT_CLUSTERS and _ownerKind in ["user", "group"] and _ownerName != ""
     if _vault:
         assert regex.match(_ownerName, r"^[a-zA-Z0-9][a-zA-Z0-9_.-]*$") and ".." not in _ownerName, "owner name must be a-z, A-Z, 0-9, _, . and - for its Vault path, got ${_ownerName}"
 
@@ -161,7 +164,7 @@ render = lambda p: {str:} -> [{str:}] {
                         # the XR.
                         vault = {
                             mount = _vaultMount
-                            path = "users/${_ownerName}/${_name}"
+                            path = "${_ownerKind}s/${_ownerName}/${_name}"
                         }
                 }]
         }

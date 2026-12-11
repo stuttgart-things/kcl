@@ -17,7 +17,7 @@ metadata:
 spec:
   type: xr-minio-bucket
   source: oci://ghcr.io/stuttgart-things/xr-minio-bucket
-  tag: 0.6.0
+  tag: 0.7.0
   # The XR every render of this template is (claim-machinery-api: spec.xr).
   # Clients read the kind from it before rendering; claim-machinery-api
   # refuses a render that is anything else, and tests/lint/template-xr.py
@@ -44,9 +44,11 @@ spec:
     {{- $vaultAddr = index . "vault.addr" }}
     {{- end }}
     {{- $user := ne (printf "%v" .params.user) "false" }}
-    {{- $vault := and $user $vaultAddr (ne (printf "%v" .params.vault) "false") (eq (printf "%v" .order.ownerKind) "user") }}
+    {{- $kind := printf "%v" .order.ownerKind }}
+    {{- $vault := and $user $vaultAddr (ne (printf "%v" .params.vault) "false") (eq $kind "user" "group") }}
     {{- $mount := or .params.vault_mount "minio-buckets" }}
-    {{- $entry := printf "users/%v/%v" .order.ownerName .params.name -}}
+    {{- $dir := printf "%ss/%v" $kind .order.ownerName }}
+    {{- $entry := printf "%s/%v" $dir .params.name -}}
     S3 bucket **`{{ .params.name }}`**
     {{- with $endpoint }} on `{{ . }}`{{ end }} (region `{{ or .params.region "us-east-1" }}`).
     {{- with $console }} [Open it in the MinIO console]({{ . }}/browser/{{ $.params.name }}).{{ end }}
@@ -54,8 +56,9 @@ spec:
 
     **Access keys.** User `{{ .params.name }}-{{ or .params.access_name "writer" }}` may do
     everything on this bucket and nothing else. Its keys are in Vault, readable
-    by you (`{{ .order.ownerName }}`) only: entry `{{ $entry }}` on mount `{{ $mount }}`
-    ([open it]({{ $vaultAddr }}/ui/vault/secrets/{{ $mount }}/kv/list/users/{{ .order.ownerName }}/)),
+    {{ if eq $kind "group" }}by the members of team `{{ .order.ownerName }}` (ZITADEL role
+    `backstage-team-{{ .order.ownerName }}`){{ else }}by you (`{{ .order.ownerName }}`) only{{ end }}: entry `{{ $entry }}` on mount `{{ $mount }}`
+    ([open it]({{ $vaultAddr }}/ui/vault/secrets/{{ $mount }}/kv/list/{{ $dir }}/)),
     with `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_ENDPOINT_URL`,
     `AWS_REGION` and `BUCKET`. They appear a minute or so after the order is
     Ready.
@@ -113,7 +116,8 @@ spec:
   platformUsage: |
     {{- $vaultAddr := "" }}{{ with .cluster.values }}{{ $vaultAddr = index . "vault.addr" }}{{ end }}
     {{- $user := ne (printf "%v" .params.user) "false" }}
-    {{- $vault := and $user $vaultAddr (ne (printf "%v" .params.vault) "false") (eq (printf "%v" .order.ownerKind) "user") }}
+    {{- $kind := printf "%v" .order.ownerKind }}
+    {{- $vault := and $user $vaultAddr (ne (printf "%v" .params.vault) "false") (eq $kind "user" "group") }}
     MinioBucket XR `{{ .params.name }}` (xr-minio-bucket, crossplane-configurations
     storage/minio) through ProviderConfig `{{ or .params.provider_config "minio" }}`
     on `{{ .cluster.name }}`, region `{{ or .params.region "us-east-1" }}`.
@@ -122,7 +126,8 @@ spec:
     on this bucket only, and key Secret
     `{{ or .params.secret_namespace "default" }}/{{ .params.name }}`
     {{- if $vault }}, copied by VaultSecretSet `{{ or .params.secret_namespace "default" }}/{{ .params.name }}-{{ or .params.access_name "writer" }}`
-    to `{{ or .params.vault_mount "minio-buckets" }}/users/{{ .order.ownerName }}/{{ .params.name }}` on {{ $vaultAddr }}{{ end }}.
+    to `{{ or .params.vault_mount "minio-buckets" }}/{{ $kind }}s/{{ .order.ownerName }}/{{ .params.name }}` on {{ $vaultAddr }}
+    {{- if eq $kind "group" }} (members read it through Vault group `team-{{ .order.ownerName }}`; a team missing from vault-minio-buckets `teams` is admin-only){{ end }}{{ end }}.
     {{- else }}
     No user, policy or key Secret (`user: false`).
     {{- end }}
@@ -188,14 +193,15 @@ spec:
       description: "Create user <name>-writer (every operation on this bucket) with its keys in Secret default/<name> on the management cluster"
 
     # The keys into Vault as well (storage/minio v0.3.0 access[].vault), on
-    # LabUL's management clusters for a user-owned bucket: entry
-    # users/<owner name>/<name> on vault_mount, readable by the owner after
-    # an OIDC login. Group owners and LabDA keep the Secret only.
+    # LabUL's management clusters: entry users/<owner name>/<name> (user
+    # owner) or groups/<team>/<name> (team owner, 0.7.0) on vault_mount,
+    # readable by the owner / the team's members after an OIDC login. LabDA
+    # keeps the Secret only.
     - name: vault
       title: Keys in Vault
       type: boolean
       default: true
-      description: "Also put the writer's keys into Vault (minio-buckets/users/<owner>/<name>) for the owner to read, on LabUL's management clusters for a user owner"
+      description: "Also put the writer's keys into Vault (minio-buckets/users/<owner>/<name> or groups/<team>/<name>) for the owner or the team to read, on LabUL's management clusters"
 
     - name: vault_mount
       title: Vault Mount

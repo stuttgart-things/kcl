@@ -113,14 +113,21 @@ test_vault_for_user_owner = lambda {
     assert _b.vault == {mount = "kv-buckets", path = "users/mcfly/dev-b"}, "${_b}"
 }
 
-# No vault: off by parameter (also as the -D string), a group owner, no owner
+# A team-owned bucket (0.7.0): groups/<team>/<bucket>, read by the team's
+# members (external group team-<team> in vault-minio-buckets).
+test_vault_for_group_owner = lambda {
+    _a = render.render({name = "hv-b", requested_by = "user:default/biff", owner = "group:default/hill-valley", management_cluster = "machinery-dev"})[0].spec.access[0]
+    assert _a.vault == {mount = "minio-buckets", path = "groups/hill-valley/hv-b"}, "${_a}"
+}
+
+# No vault: off by parameter (also as the -D string), an owner of another kind, no owner
 # at all, LabDA's machinery (another ZITADEL), or no user (then there is no
 # access entry).
 test_vault_off = lambda {
     _dev = {name = "dev-b", requested_by = "user:default/mcfly", management_cluster = "machinery-dev"}
     assert "vault" not in render.render(_dev | {vault = "false"})[0].spec.access[0]
     assert "vault" not in render.render(_dev | {vault = False})[0].spec.access[0]
-    assert "vault" not in render.render(_dev | {owner = "group:default/platform"})[0].spec.access[0]
+    assert "vault" not in render.render(_dev | {owner = "component:default/x"})[0].spec.access[0]
     assert "vault" not in render.render({name = "dev-b", management_cluster = "machinery-dev"})[0].spec.access[0]
     assert "vault" not in render.render(_dev | {management_cluster = "machinery"})[0].spec.access[0]
     assert "access" not in render.render(_dev | {user = False})[0].spec

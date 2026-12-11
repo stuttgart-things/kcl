@@ -49,8 +49,14 @@ owner reads it after an OIDC login with role `developer` (stuttgart-things
 - **When:** only on `machinery-labul` and `machinery-dev` (`VAULT_CLUSTERS`).
   There the owner's name is the same person as in that Vault's OIDC login.
   LabDA has its own ZITADEL, so its users stay with the Secret.
-- **Off:** with `vault: false`, a group owner (Vault has no groups claim
-  yet), or `user: false`.
+- **Team owners (0.7.0):** an owner `group:default/<team>` gets
+  `minio-buckets/groups/<team>/<bucket>`. The team's members read it after the
+  same OIDC login: ZITADEL puts their `backstage-team-<team>` roles into the
+  claim `vault_groups`, and `vault-minio-buckets` binds the external Vault group
+  `team-<team>` (policy `minio-buckets-team-<team>`). A team missing from that
+  root's `teams` list is readable by admins only.
+- **Off:** with `vault: false`, an owner that is neither a user nor a group,
+  or `user: false`.
 - **Usage text:** it names the entry, a Vault link and `vault`/`vals`
   commands. The ManagementCluster's `spec.usageValues` `vault.addr` turns
   this on, and machinery-order-service needs `.order.ownerKind`/`ownerName`
