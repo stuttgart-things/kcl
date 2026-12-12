@@ -28,7 +28,7 @@ One `MinioBucket` (cluster-scoped, so no namespace), named after the bucket:
 | `spec.bucketName` | `name` |
 | `spec.deletionPolicy` | `deletion_policy`, **always written**, also the default `Orphan` |
 | `spec.access` | with `user` (default): one entry `writer`, `scope: bucket`, keys in Secret `default/<name>` |
-| `spec.access[0].vault` | with `vault` (default) on `machinery-labul`/`machinery-dev` and an owner `user:…/<name>`: `{mount: <vault_mount>, path: users/<name>/<bucket>}` (storage/minio v0.3.0+) |
+| `spec.access[0].vault` | with `vault` (default) on `machinery-labul`/`machinery-dev`/`machinery` and an owner `user:…/<name>` or `group:…/<team>`: `{mount: <vault_mount>, path: users/<name>/<bucket>}` (or `groups/<team>/…`), on `machinery` plus `providerConfigRef: openbao-cluster-secrets` (storage/minio v0.3.0+) |
 
 Orders directories: `machinery` → `clusters/labda/vsphere/machinery-orders-xrs`,
 `machinery-labul` → `clusters/labul/proxmox/machinery-labul-orders-xrs`,
@@ -46,9 +46,13 @@ on the LabUL infra Vault, keeps it in sync and removes it with the XR. The
 owner reads it after an OIDC login with role `developer` (stuttgart-things
 `vault-minio-buckets`, policy `minio-buckets-owner`).
 
-- **When:** only on `machinery-labul` and `machinery-dev` (`VAULT_CLUSTERS`).
-  There the owner's name is the same person as in that Vault's OIDC login.
-  LabDA has its own ZITADEL, so its users stay with the Secret.
+- **Where (0.8.0):** each lab into its own Vault (`VAULT_CLUSTERS`), where
+  the owner's name is the same person as in that Vault's OIDC login:
+  `machinery-labul` and `machinery-dev` into the LabUL infra Vault (XRD
+  default `vault-cluster-secrets`), LabDA's `machinery` into the LabDA
+  OpenBao (`providerConfigRef` `openbao-cluster-secrets`; stuttgart-things
+  `openbao-minio-buckets`, login through LabDA's ZITADEL). Before 0.8.0
+  LabDA kept the Secret only.
 - **Team owners (0.7.0):** an owner `group:default/<team>` gets
   `minio-buckets/groups/<team>/<bucket>`. The team's members read it after the
   same OIDC login: ZITADEL puts their `backstage-team-<team>` roles into the

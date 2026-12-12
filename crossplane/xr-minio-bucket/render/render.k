@@ -47,21 +47,28 @@ ORDERS_DIRS: {str:str} = {
 DELETION_POLICIES = ["Orphan", "DeleteIfEmpty"]
 
 # Where the keys of a bucket also land (crossplane-configurations
-# storage/minio v0.3.0, access[].vault): a KV v2 mount on the LabUL infra
-# Vault, entry users/<owner name>/<bucket> for a user owner (read by them
+# storage/minio v0.3.0, access[].vault): a KV v2 mount on the lab's own
+# Vault (LabUL infra Vault, LabDA OpenBao; 0.8.0), entry users/<owner name>/<bucket> for a user owner (read by them
 # after an OIDC login, policy minio-buckets-owner) or groups/<team>/<bucket>
 # for a team owner (0.7.0; read by the team's members through the external
 # group team-<team>, policy minio-buckets-team-<team>; stuttgart-things
-# vault-minio-buckets). Written by the VaultSecretSet the Composition
-# composes, through the ClusterProviderConfig vault-cluster-secrets (the
-# XRD's default).
+# vault-minio-buckets, openbao-minio-buckets). Written by the VaultSecretSet
+# the Composition composes, through the cluster's ClusterProviderConfig in
+# VAULT_CLUSTERS.
 DEFAULT_VAULT_MOUNT = "minio-buckets"
 
-# Only where the owner's name means the same person as in that Vault's OIDC
-# login: LabUL's management clusters (LabUL ZITADEL). LabDA's machinery has
-# its own ZITADEL, so a LabDA user `x` would land on users/x of the LabUL
-# Vault, readable by LabUL's `x`. Elsewhere the keys stay in the Secret only.
-VAULT_CLUSTERS = ["machinery-labul", "machinery-dev"]
+# Management cluster -> the ClusterProviderConfig its VaultSecretSets write
+# with. Each lab writes to its own Vault, where the owner's name means the
+# same person as in that Vault's OIDC login (the lab's ZITADEL): LabUL's
+# clusters to the LabUL infra Vault (vault-cluster-secrets, the XRD's
+# default, so not rendered), LabDA's machinery to the LabDA OpenBao
+# (openbao-cluster-secrets, 0.8.0). Elsewhere the keys stay in the Secret only.
+DEFAULT_VAULT_PROVIDER_CONFIG = "vault-cluster-secrets"
+VAULT_CLUSTERS = {
+    "machinery-labul" = DEFAULT_VAULT_PROVIDER_CONFIG
+    "machinery-dev" = DEFAULT_VAULT_PROVIDER_CONFIG
+    "machinery" = "openbao-cluster-secrets"
+}
 
 # [kind:][namespace/]name -> (kind lower-case, name); the same split
 # machinery-order-service gives usage templates as .order.ownerKind/-Name.
@@ -165,6 +172,8 @@ render = lambda p: {str:} -> [{str:}] {
                         vault = {
                             mount = _vaultMount
                             path = "${_ownerKind}s/${_ownerName}/${_name}"
+                            if VAULT_CLUSTERS[_cluster] != DEFAULT_VAULT_PROVIDER_CONFIG:
+                                providerConfigRef = {name = VAULT_CLUSTERS[_cluster], kind = "ClusterProviderConfig"}
                         }
                 }]
         }
