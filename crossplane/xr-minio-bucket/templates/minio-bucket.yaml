@@ -17,7 +17,7 @@ metadata:
 spec:
   type: xr-minio-bucket
   source: oci://ghcr.io/stuttgart-things/xr-minio-bucket
-  tag: 0.7.0
+  tag: 0.8.0
   # The XR every render of this template is (claim-machinery-api: spec.xr).
   # Clients read the kind from it before rendering; claim-machinery-api
   # refuses a render that is anything else, and tests/lint/template-xr.py
@@ -127,7 +127,7 @@ spec:
     `{{ or .params.secret_namespace "default" }}/{{ .params.name }}`
     {{- if $vault }}, copied by VaultSecretSet `{{ or .params.secret_namespace "default" }}/{{ .params.name }}-{{ or .params.access_name "writer" }}`
     to `{{ or .params.vault_mount "minio-buckets" }}/{{ $kind }}s/{{ .order.ownerName }}/{{ .params.name }}` on {{ $vaultAddr }}
-    {{- if eq $kind "group" }} (members read it through Vault group `team-{{ .order.ownerName }}`; a team missing from vault-minio-buckets `teams` is admin-only){{ end }}{{ end }}.
+    {{- if eq $kind "group" }} (members read it through Vault group `team-{{ .order.ownerName }}`; a team missing from the lab's vault-/openbao-minio-buckets `teams` is admin-only){{ end }}{{ end }}.
     {{- else }}
     No user, policy or key Secret (`user: false`).
     {{- end }}
@@ -193,15 +193,15 @@ spec:
       description: "Create user <name>-writer (every operation on this bucket) with its keys in Secret default/<name> on the management cluster"
 
     # The keys into Vault as well (storage/minio v0.3.0 access[].vault), on
-    # LabUL's management clusters: entry users/<owner name>/<name> (user
+    # every management cluster into its lab's own Vault (LabUL Vault, LabDA
+    # OpenBao, 0.8.0): entry users/<owner name>/<name> (user
     # owner) or groups/<team>/<name> (team owner, 0.7.0) on vault_mount,
-    # readable by the owner / the team's members after an OIDC login. LabDA
-    # keeps the Secret only.
+    # readable by the owner / the team's members after an OIDC login.
     - name: vault
       title: Keys in Vault
       type: boolean
       default: true
-      description: "Also put the writer's keys into Vault (minio-buckets/users/<owner>/<name> or groups/<team>/<name>) for the owner or the team to read, on LabUL's management clusters"
+      description: "Also put the writer's keys into Vault (minio-buckets/users/<owner>/<name> or groups/<team>/<name>) for the owner or the team to read, in the lab's own Vault (LabUL Vault, LabDA OpenBao)"
 
     - name: vault_mount
       title: Vault Mount
