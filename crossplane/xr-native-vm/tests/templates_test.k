@@ -51,6 +51,17 @@ test_management_cluster_has_no_default = lambda {
 
 # spec.tag is the module version (tests/lint/module-release.py).
 test_tag_matches_kcl_mod = lambda {
-    _bad = [n for n in _LAB_TEMPLATES if _labTemplate(n).spec.tag != "0.7.2"]
+    _bad = [n for n in _LAB_TEMPLATES if _labTemplate(n).spec.tag != "0.8.0"]
     assert not _bad, "spec.tag in: ${_bad}"
+}
+
+# Both labs carry the same usage parts (0.8.0): the user part names the VM
+# and ssh, the platform part the XR and the teardown.
+test_usage_parts = lambda {
+    _a = _labTemplate("native-vm-labul-proxmox").spec
+    assert all n in _LAB_TEMPLATES {
+        _labTemplate(n).spec.usage == _a.usage and _labTemplate(n).spec.platformUsage == _a.platformUsage
+    }, "usage parts differ between the lab templates"
+    assert "ssh sthings@" in _a.usage and "A teardown deletes the VM." in _a.usage
+    assert ".xr.kind" in _a.platformUsage and "**Teardown.**" in _a.platformUsage
 }

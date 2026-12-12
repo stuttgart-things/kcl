@@ -14,7 +14,7 @@ metadata:
 spec:
   type: xr-native-vm
   source: oci://ghcr.io/stuttgart-things/xr-native-vm
-  tag: 0.7.2
+  tag: 0.8.0
   # The XR every render of this template is (claim-machinery-api: spec.xr).
   # Clients read the kind from it before rendering; claim-machinery-api
   # refuses a render that is anything else, and tests/lint/template-xr.py
@@ -30,6 +30,71 @@ spec:
     - backstage-developer
     - backstage-team-ai-personas
     - order-vm
+  # How to use what an order of this template built (claim-machinery-api
+  # spec.usage / spec.platformUsage): Markdown, Go text/template over .order,
+  # .params, .xr, .live, .cluster (machinery-order-service). .live.address is
+  # the VM's IP from machinery once it has one. `usage` is for everyone who
+  # may see the order, `platformUsage` for the platform only. No secrets.
+  usage: |
+    {{- $ip := or .live.address "<address>" }}
+    {{- $uc := or .params.use_case "baseos" }}
+    {{- $name := .params.name -}}
+    VM **`{{ $name }}`** ({{ $uc }}{{ with .params.os }}, {{ . }}{{ end }}{{ with .params.size }}, size {{ . }}{{ end }})
+    {{- if .live.address }} at `{{ .live.address }}`.{{ else }}. Its address appears here once the VM has one.{{ end }}
+    After it boots, an Ansible run sets it up for the use case; until that
+    has finished, not everything below is there yet.
+
+    ```bash
+    ssh sthings@{{ $ip }}
+    ```
+    {{- if eq $uc "kind" }}
+
+    **kind cluster `{{ $name }}`**, worker nodes: {{ or .params.kind_workers "1" }}. Its kubeconfig is on
+    the VM at `~/.kube/{{ $name }}`, server = the VM's address:
+
+    ```bash
+    scp sthings@{{ $ip }}:.kube/{{ $name }} ./kubeconfig-{{ $name }}
+    KUBECONFIG=./kubeconfig-{{ $name }} kubectl get nodes
+    ```
+    {{- else if eq $uc "dev" }}
+
+    **Developer VM:** your tools are installed for user `sthings`
+    {{- with .params.dev_features }} ({{ range $i, $f := . }}{{ if $i }}, {{ end }}{{ $f }}{{ end }}){{ end }}.
+    {{- $kindName := or .params.dev_kind_name "dev" }}
+    {{- range .params.dev_features }}{{ if eq (printf "%v" .) "kind" }}
+    Its kind cluster `{{ $kindName }}` has its kubeconfig at `~/.kube/{{ $kindName }}` on the VM.
+    {{- end }}{{ end }}
+    {{- else if eq $uc "rke2" }}
+
+    **RKE2 (single node).** The kubeconfig is on the VM (root only); fetch it
+    and point it at the VM:
+
+    ```bash
+    ssh sthings@{{ $ip }} sudo cat /etc/rancher/rke2/rke2.yaml \
+      | sed 's/127.0.0.1/{{ $ip }}/' > ./kubeconfig-{{ $name }}
+    KUBECONFIG=./kubeconfig-{{ $name }} kubectl get nodes
+    ```
+    {{- else if eq $uc "github-runner" }}
+
+    **GitHub runners** for the organisation stuttgart-things:
+    `{{ $name }}-1`{{ if ne (printf "%v" .params.runner_count) "1" }} … `{{ $name }}-{{ or .params.runner_count "1" }}`{{ end }}, labels
+    `self-hosted, Linux, X64{{ with .params.runner_labels }}, {{ . }}{{ end }}`. Use them with
+    `runs-on: [self-hosted{{ with .params.runner_labels }}, {{ . }}{{ end }}]`.
+    {{- end }}
+
+    A teardown deletes the VM.
+  platformUsage: |
+    {{ .xr.kind }} `{{ .xr.name }}` (xr-native-vm, crossplane-configurations) on
+    `{{ .cluster.name }}`, use case `{{ or .params.use_case "baseos" }}`{{ with .live.info.VMID }}, VMID {{ . }}{{ end }}.
+    The address is the XR's `status.share.ip`; its AnsibleRun sets the VM up
+    (`status.share.ansibleSucceeded`{{ with .live.info.ansibleSucceeded }}: {{ . }}{{ end }}).
+
+    ```bash
+    kubectl get {{ .xr.kind }} {{ .xr.name }} -o jsonpath='{.status.share}'
+    ```
+
+    **Teardown.** Deleting the XR deletes the VM (delete-claim pull request,
+    order file first).
   # Order = layout order: name, use case, the fields of the chosen use case,
   # size, who. showWhen/enumWhen (claim-machinery-api#135) hide fields that
   # do not apply and narrow size per use case; clients that do not know them
