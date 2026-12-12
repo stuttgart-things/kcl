@@ -11,7 +11,7 @@ metadata:
 spec:
   type: volumeclaim
   source: oci://ghcr.io/stuttgart-things/claim-xplane-volumeclaim
-  tag: 0.1.6
+  tag: 0.2.0
   # The XR every render of this template is (claim-machinery-api: spec.xr).
   # Clients read the kind from it before rendering; claim-machinery-api
   # refuses a render that is anything else, and tests/lint/template-xr.py
@@ -26,6 +26,40 @@ spec:
   # authenticated caller could order it, unlock roles included.
   orderRoles:
     - backstage-platform
+  # How to use what an order of this template built (claim-machinery-api
+  # spec.usage / spec.platformUsage): Markdown, Go text/template over .order,
+  # .params, .xr, .live, .cluster (machinery-order-service). Platform team
+  # only (orderRoles), so both parts are written for it.
+  usage: |
+    {{- $pc := or .params.providerConfig "harvester" }}
+    {{- $ns := or .params.namespace "default" }}
+    {{- $pvc := or .params.pvcName "app-data" -}}
+    PersistentVolumeClaim **`{{ $pvc }}`** in namespace `{{ $ns }}`
+    {{- if eq $pc "in-cluster" }} on the management cluster `{{ .cluster.name }}` itself{{ else }} on the cluster behind ProviderConfig `{{ $pc }}`{{ end }}:
+    {{ or .params.storage "20Gi" }}, storage class `{{ or .params.storageClassName "harvester-longhorn" }}`, ReadWriteOnce.
+
+    Mount it in a pod in that namespace:
+
+    ```yaml
+    volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: {{ $pvc }}
+    ```
+
+    ```bash
+    kubectl -n {{ $ns }} get pvc {{ $pvc }}
+    ```
+
+    A teardown deletes the PVC; with the class's reclaim policy Delete its
+    data is gone.
+  platformUsage: |
+    {{ .xr.kind }} `{{ with .xr.namespace }}{{ . }}/{{ end }}{{ .xr.name }}` (claim-xplane-volumeclaim) on
+    `{{ .cluster.name }}`, ProviderConfig `{{ or .params.providerConfig "harvester" }}`.
+
+    ```bash
+    kubectl get {{ .xr.kind }}{{ with .xr.namespace }} -n {{ . }}{{ end }} {{ .xr.name }}
+    ```
   parameters:
     # Template selector
     - name: templateName
