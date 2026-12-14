@@ -39,6 +39,10 @@ A YAML stream:
 | `rke2` | medium and up | `sthings.rke.rke2_cluster`, single node via `inventoryGroups` |
 | `github-runner` | large, xlarge | tool chain (`runner_toolchain`), `sthings.baseos.gh_runner`; `extraEnvSecretName: github-runner-token` |
 
+The AnsibleRun's Vault: `vault-labda` (LabDA `vault-vsphere`) on
+`labda-vsphere`, ansible-run's default `vault` on `labul-proxmox`;
+`dev` with `dotfiles` uses `vault-devvm-dotfiles-reader` on both (0.9.0).
+
 The size rules, a wrong lab and an unknown use case are refusals (`assert`).
 Every order carries the `sthings_build_*` markers; `sthings_build_source` is
 `claim-machinery` unless `build_source` says otherwise.

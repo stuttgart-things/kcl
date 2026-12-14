@@ -272,6 +272,12 @@ _ansible = {
     if _useCase == "dev" and "dotfiles" in _f:
         # pragma: allowlist nextline secret
         vaultSecretName = "vault-devvm-dotfiles-reader"
+    elif _vsphere:
+        # Each lab its own Vault: a LabDA VM's plays (sthings.baseos.setup reads
+        # ssh/data/sthings) log in to the LabDA vault-vsphere, not to the LabUL
+        # one behind ansible-run's default `vault`. Same key pair in both.
+        # pragma: allowlist nextline secret
+        vaultSecretName = "vault-labda"
     playbooks = _playbooks
     if _useCase == "rke2":
         inventoryGroups = ["initial_master_node", "additional_master_nodes", "workers"]
