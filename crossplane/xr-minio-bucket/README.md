@@ -66,6 +66,29 @@ owner reads it after an OIDC login with role `developer` (stuttgart-things
   this on, and machinery-order-service needs `.order.ownerKind`/`ownerName`
   (v0.29.0+). Without them the text names the Secret, as before.
 
+## Clusters (0.9.0)
+
+`clusters` (comma-separated cluster names) orders the bucket *for* clusters
+as well (stuttgart-things#5615): one more `access` entry per cluster, named
+after it, with its own MinIO user `<bucket>-<cluster>` and key Secret
+`<secret_namespace>/<bucket>-<cluster>` on the management cluster, copied to
+`<vault_mount>/clusters/<cluster>/<bucket>` in the lab's Vault. The cluster's
+External Secrets read it through a ClusterSecretStore scoped to its own
+`clusters/<cluster>/` (policy `minio-buckets-cluster-<cluster>` in
+stuttgart-things `vault-minio-buckets`).
+
+- One user per cluster: one cluster can be revoked alone, and the MinIO audit
+  names it.
+- `cluster_access: read` (default): `s3:GetObject`, `s3:ListBucket`,
+  `s3:GetBucketLocation` only (`scope: custom`), e.g. a restore or migration
+  target. `write`: every operation on the bucket (`scope: bucket`).
+- Needs a management cluster in `VAULT_CLUSTERS`; the render refuses
+  otherwise, and a cluster name that repeats or equals `access_name`.
+- Independent of `user` and `vault`: `user: false` gives the cluster entries
+  alone.
+- Who may order a bucket for which cluster is not decided here (an open
+  machinery-order-service rule); the profile can narrow `clusters` per role.
+
 ## ProviderConfig
 
 `provider_config` names the provider-minio ProviderConfig on the management
