@@ -1679,7 +1679,15 @@ rancherVaultIssuer = lambda spec: {str:any}, env: {str:any} -> {str:any} {
     assert not _esoEnv?.mountProviderConfigName or (_esoEnv?.ownMount or False), "vault.eso.mountProviderConfigName without vault.eso.ownMount in the EnvironmentConfig for environment '" + _envName + "' — it only names who creates the own mounts"
     assert not _esoEnv?.providerConfigName or bool(_esoEnv?.vaultAddr), "vault.eso.providerConfigName without vault.eso.vaultAddr in the EnvironmentConfig for environment '" + _envName + "' — the stores need the address they log in to"
 
-    _flat = [p for st in _stores if st != OWN_STORE for p in _storeMap[st]]
+    # `{cluster}` in a mapped policy name is this cluster's name (0.34.0,
+    # stuttgart-things#5615): one mapping gives every cluster its own policy,
+    # e.g. minio-buckets: [minio-buckets-cluster-{cluster}] reads only
+    # minio-buckets/clusters/<cluster>/*. The policy must exist in Vault -- a
+    # role with a missing policy simply reads nothing.
+    _cluster = spec?.clusterName or ""
+    _templated = [p for st in _stores if st != OWN_STORE for p in _storeMap[st] if "{cluster}" in p]
+    assert _cluster or len(_templated) == 0, "vault.secretStores uses {cluster} in the EnvironmentConfig for environment '" + _envName + "', but the order has no clusterName"
+    _flat = [p.replace("{cluster}", _cluster) for st in _stores if st != OWN_STORE for p in _storeMap[st]]
     _esoPolicies = [p for i, p in _flat if p not in _flat[:i:]]
     _rest = {k: v for k, v in _vi if k not in ["tokenPolicies", "additionalAuths"]}
     _rest | {
