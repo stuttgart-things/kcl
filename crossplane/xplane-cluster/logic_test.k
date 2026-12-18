@@ -1344,6 +1344,19 @@ test_rancher_eso_policies_are_deduplicated = lambda {
     assert _eso.tokenPolicies == ["read-x", "read-shared"]
 }
 
+# `{cluster}` in a mapped policy becomes the cluster's name: a policy per
+# cluster from one environment mapping (0.34.0).
+test_rancher_eso_policy_cluster_placeholder = lambda {
+    _env = {
+        vault = {certManagerPolicies = ["pki-issue"], secretStores = {a = ["read-x"], "minio-buckets" = ["minio-buckets-cluster-{cluster}"]}}
+    }
+    _o = {clusterName = "c7", distribution = "rancher-rke2", secretStores = ["a", "minio-buckets"], platform = {
+        vaultIssuer = {enabled = True}
+    }}
+    _eso = [x for x in l.platformChild("c7", "default", _o, "", _env).spec.vaultIssuer.additionalAuths if x.name == "eso"][0]
+    assert _eso.tokenPolicies == ["read-x", "minio-buckets-cluster-c7"]
+}
+
 # No stores, no eso auth; other additional auths without tokenPolicies pass.
 test_rancher_without_stores_derives_no_eso = lambda {
     _o = {clusterName = "c7", distribution = "rancher-rke2", platform = {
