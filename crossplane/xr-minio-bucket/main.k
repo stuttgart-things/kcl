@@ -30,6 +30,8 @@ _KEYS = [
     "order_id"
     "vault"
     "vault_mount"
+    "clusters"
+    "cluster_access"
 ]
 
 # -D first, then params.

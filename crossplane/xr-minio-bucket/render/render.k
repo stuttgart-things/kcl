@@ -80,6 +80,27 @@ _refName = lambda ref: str -> str {
     _r.split("/")[-1]
 }
 
+# Clusters that read the bucket (stuttgart-things#5615, 0.9.0): one MinIO
+# user + policy per cluster, its keys only in Vault at
+# clusters/<cluster>/<bucket> on vault_mount, read by that cluster's External
+# Secrets through its own ClusterSecretStore (scoped to clusters/<own name>/).
+# One user per cluster: revoke one without touching the others, and the MinIO
+# audit names the cluster. `read` (default) = Get/List only, what a restore or
+# migration target needs; `write` = every operation on the bucket.
+CLUSTER_ACCESS = ["read", "write"]
+_CLUSTER_NAME = r"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$"
+
+# "a, b,,c" -> ["a", "b", "c"]; a list (option("params")) passes through.
+_list = lambda v: any -> [str] {
+    _items = v if typeof(v) == "list" else (str(v).split(",") if v != None and v != Undefined else [])
+    [str(i).strip() for i in _items if str(i).strip()]
+}
+
+# Read-only for a consuming cluster: objects and listing, no write or delete.
+_readPolicy = lambda bucket: str -> str {
+    '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":["s3:GetObject","s3:ListBucket","s3:GetBucketLocation"],"Resource":["arn:aws:s3:::${bucket}","arn:aws:s3:::${bucket}/*"]}]}'
+}
+
 render = lambda p: {str:} -> [{str:}] {
     _name = _str(p, "name", "demo-bucket")
     # 3-50, not S3's 63: machinery-order-service names the order file after it
@@ -125,6 +146,37 @@ render = lambda p: {str:} -> [{str:}] {
     if _vault:
         assert regex.match(_ownerName, r"^[a-zA-Z0-9][a-zA-Z0-9_.-]*$") and ".." not in _ownerName, "owner name must be a-z, A-Z, 0-9, _, . and - for its Vault path, got ${_ownerName}"
 
+    _clusters = _list(p?.clusters)
+    _clusterAccess = _str(p, "cluster_access", "read")
+    assert _clusterAccess in CLUSTER_ACCESS, "cluster_access must be read or write, got ${_clusterAccess}"
+    assert all c in _clusters {regex.match(c, _CLUSTER_NAME)}, "clusters must be cluster names (a-z, 0-9 and -, at most 63 characters), got ${_clusters}"
+    assert len(_clusters) == len({c = True for c in _clusters}), "clusters must not repeat a name, got ${_clusters}"
+    assert not _clusters or _cluster in VAULT_CLUSTERS, "keys for clusters go through Vault, which management cluster ${_cluster} does not write to"
+    assert _accessName not in _clusters or not _user, "access_name ${_accessName} is also a cluster name: the access entries must differ"
+    _vaultRef = {
+        if VAULT_CLUSTERS?[_cluster] and VAULT_CLUSTERS[_cluster] != DEFAULT_VAULT_PROVIDER_CONFIG:
+            providerConfigRef = {name = VAULT_CLUSTERS[_cluster], kind = "ClusterProviderConfig"}
+    }
+    _clusterEntries = [{
+        name = c
+        if _clusterAccess == "read":
+            scope = "custom"
+            user = True
+            rawPolicy = _readPolicy(_name)
+        else:
+            scope = "bucket"
+        # The Composition copies the keys from this Secret into Vault; it
+        # stays on the management cluster like the writer's.
+        connectionSecret = {
+            name = "${_name}-${c}"
+            namespace = _secretNamespace
+        }
+        vault = {
+            mount = _vaultMount
+            path = "clusters/${c}/${_name}"
+        } | _vaultRef
+    } for c in _clusters]
+
     _xr = {
         apiVersion = "storage.stuttgart-things.com/v1alpha1"
         kind = "MinioBucket"
@@ -154,11 +206,12 @@ render = lambda p: {str:} -> [{str:}] {
             # Always written, also the default: the PR shows what a teardown
             # does to the data.
             deletionPolicy = _deletionPolicy
-            if _user:
+            if _user or _clusters:
                 # One user with every operation on this bucket and nothing
                 # else; its keys in Secret <secret_namespace>/<name> on the
                 # management cluster (AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY).
-                access = [{
+                # Then one entry per consuming cluster (_clusterEntries).
+                access = ([{
                     name = _accessName
                     scope = "bucket"
                     connectionSecret = {
@@ -175,7 +228,7 @@ render = lambda p: {str:} -> [{str:}] {
                             if VAULT_CLUSTERS[_cluster] != DEFAULT_VAULT_PROVIDER_CONFIG:
                                 providerConfigRef = {name = VAULT_CLUSTERS[_cluster], kind = "ClusterProviderConfig"}
                         }
-                }]
+                }] if _user else []) + _clusterEntries
         }
     }
     [_xr]

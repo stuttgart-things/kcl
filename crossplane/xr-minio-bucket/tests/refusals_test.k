@@ -66,3 +66,13 @@ test_refuses_bad_vault_names = lambda {
     # vault off: the owner name is not a path, so it is not checked
     assert not _refused({name = "dev-b", owner = "user:default/a..b", management_cluster = "machinery-dev", vault = False})
 }
+
+# Cluster entries (0.9.0): names, duplicates, access, Vault on the cluster.
+test_refuses_bad_clusters = lambda {
+    _base = {name = "k10-m", management_cluster = "machinery-dev"}
+    assert _refused(_base | {clusters = "Apps_Dev"}), "bad cluster name accepted"
+    assert _refused(_base | {clusters = "apps-dev,apps-dev"}), "duplicate accepted"
+    assert _refused(_base | {clusters = "apps-dev", cluster_access = "admin"}), "bad access accepted"
+    assert _refused(_base | {clusters = "writer"}), "cluster named like the writer entry accepted"
+    assert _refused({name = "k10-m", management_cluster = "other", source_path = "x/y.yaml", clusters = "apps-dev"}), "cluster keys without Vault accepted"
+}

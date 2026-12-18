@@ -17,7 +17,7 @@ metadata:
 spec:
   type: xr-minio-bucket
   source: oci://ghcr.io/stuttgart-things/xr-minio-bucket
-  tag: 0.8.0
+  tag: 0.9.0
   # The XR every render of this template is (claim-machinery-api: spec.xr).
   # Clients read the kind from it before rendering; claim-machinery-api
   # refuses a render that is anything else, and tests/lint/template-xr.py
@@ -108,6 +108,25 @@ spec:
     for access.
     {{- end }}
 
+    {{- with .params.clusters }}
+
+    **Clusters.** {{ if eq (printf "%v" (or $.params.cluster_access "read")) "write" }}Read-write{{ else }}Read-only{{ end }} keys
+    for `{{ . }}`, each cluster with its own user `{{ $.params.name }}-<cluster>`, in Vault at
+    `{{ $mount }}/clusters/<cluster>/{{ $.params.name }}`. Read them on the cluster with an
+    ExternalSecret against ClusterSecretStore `vault-minio-buckets`:
+
+    ```yaml
+    apiVersion: external-secrets.io/v1
+    kind: ExternalSecret
+    metadata:
+      name: {{ $.params.name }}-s3
+    spec:
+      secretStoreRef: {kind: ClusterSecretStore, name: vault-minio-buckets}
+      dataFrom:
+        - extract: {key: clusters/<this cluster>/{{ $.params.name }}}
+    ```
+    {{- end }}
+
     {{ if eq (or .params.deletion_policy "Orphan") "Orphan" -}}
     A teardown keeps the bucket and its data.
     {{- else -}}
@@ -130,6 +149,13 @@ spec:
     {{- if eq $kind "group" }} (members read it through Vault group `team-{{ .order.ownerName }}`; a team missing from the lab's vault-/openbao-minio-buckets `teams` is admin-only){{ end }}{{ end }}.
     {{- else }}
     No user, policy or key Secret (`user: false`).
+    {{- end }}
+
+    {{- with .params.clusters }}
+    Cluster entries (stuttgart-things#5615) for `{{ . }}` ({{ or $.params.cluster_access "read" }}): user
+    `{{ $.params.name }}-<cluster>`, key Secret `{{ or $.params.secret_namespace "default" }}/{{ $.params.name }}-<cluster>`,
+    copied to `{{ or $.params.vault_mount "minio-buckets" }}/clusters/<cluster>/{{ $.params.name }}`; each cluster
+    reads only its own path (policy minio-buckets-cluster-<cluster> in the lab's vault-minio-buckets).
     {{- end }}
 
     **Teardown.** Deletion policy `{{ or .params.deletion_policy "Orphan" }}`:
@@ -210,6 +236,28 @@ spec:
       hidden: true
       pattern: "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
       description: "KV v2 mount of the key entry"
+
+    # ---- clusters that read the bucket (stuttgart-things#5615, 0.9.0)
+    # One MinIO user per cluster, its keys only in Vault at
+    # clusters/<cluster>/<name>, read by that cluster's External Secrets
+    # (ClusterSecretStore vault-minio-buckets, scoped to its own path).
+    # Which clusters exist is deployment-specific: the deploying
+    # claim-machinery-api's profile file narrows it (pattern/enum).
+    - name: clusters
+      title: For Clusters
+      type: string
+      default: ""
+      pattern: "^$|^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?(,[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?)*$"
+      description: "Clusters that use the bucket, comma-separated (e.g. apps-dev,oidc-test1). Each gets its own MinIO user, its keys in Vault at minio-buckets/clusters/<cluster>/<name> for that cluster's External Secrets. Empty = no cluster."
+
+    - name: cluster_access
+      title: Cluster Access
+      type: string
+      default: read
+      enum:
+        - read
+        - write
+      description: "read (default): the clusters may list and read objects only, e.g. a restore or migration target. write: every operation on this bucket."
 
     # ---- who and where
     - name: owner

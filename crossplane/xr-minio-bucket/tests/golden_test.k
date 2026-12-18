@@ -140,3 +140,40 @@ test_vault_off = lambda {
     assert "vault" not in render.render({name = "dev-b", management_cluster = "machinery-dev"})[0].spec.access[0]
     assert "access" not in render.render(_dev | {user = False})[0].spec
 }
+
+# Clusters that read the bucket (stuttgart-things#5615, 0.9.0): one entry
+# per cluster after the writer, keys only for that cluster in Vault at
+# clusters/<cluster>/<bucket>; read-only by default.
+test_clusters_read = lambda {
+    _acc = render.render({name = "k10-m", requested_by = "user:default/sthings", management_cluster = "machinery-labul", clusters = "apps-dev, oidc-test1"})[0].spec.access
+    assert [a.name for a in _acc] == ["writer", "apps-dev", "oidc-test1"], "${_acc}"
+    _a = _acc[1]
+    assert _a.scope == "custom" and _a.user == True, "${_a}"
+    assert "s3:GetObject" in _a.rawPolicy and "s3:PutObject" not in _a.rawPolicy and "s3:DeleteObject" not in _a.rawPolicy
+    assert "arn:aws:s3:::k10-m/*" in _a.rawPolicy
+    assert _a.connectionSecret == {name = "k10-m-apps-dev", namespace = "default"}, "${_a}"
+    assert _a.vault == {mount = "minio-buckets", path = "clusters/apps-dev/k10-m"}, "${_a}"
+}
+
+test_clusters_write_and_list_param = lambda {
+    _a = render.render({name = "k10-m", management_cluster = "machinery-dev", clusters = ["apps-dev"], cluster_access = "write"})[0].spec.access
+    # no owner: no Vault for the writer, the cluster entry still has it
+    assert "vault" not in _a[0] and _a[1].scope == "bucket" and "rawPolicy" not in _a[1], "${_a}"
+    assert _a[1].vault.path == "clusters/apps-dev/k10-m"
+}
+
+# Without a writer user: the cluster entries alone.
+test_clusters_without_user = lambda {
+    _a = render.render({name = "k10-m", management_cluster = "machinery-dev", user = "false", clusters = "apps-dev"})[0].spec.access
+    assert [a.name for a in _a] == ["apps-dev"], "${_a}"
+}
+
+# LabDA: the cluster entries write through the OpenBao provider config too.
+test_clusters_labda_openbao = lambda {
+    _a = render.render({name = "k10-m", management_cluster = "machinery", provider_config = "minio-labda", clusters = "apps-dev"})[0].spec.access
+    assert _a[1].vault.providerConfigRef.name == "openbao-cluster-secrets", "${_a}"
+}
+
+test_no_clusters_unchanged = lambda {
+    assert len(render.render({name = "k10-m", management_cluster = "machinery-dev", clusters = ""})[0].spec.access) == 1
+}
