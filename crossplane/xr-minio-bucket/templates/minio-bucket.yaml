@@ -17,7 +17,7 @@ metadata:
 spec:
   type: xr-minio-bucket
   source: oci://ghcr.io/stuttgart-things/xr-minio-bucket
-  tag: 0.9.0
+  tag: 0.9.1
   # The XR every render of this template is (claim-machinery-api: spec.xr).
   # Clients read the kind from it before rendering; claim-machinery-api
   # refuses a render that is anything else, and tests/lint/template-xr.py
@@ -125,6 +125,23 @@ spec:
       dataFrom:
         - extract: {key: clusters/<this cluster>/{{ $.params.name }}}
     ```
+
+    The MinIO endpoint has a certificate from the lab CA, which client images
+    do not trust (aws-cli: `CERTIFICATE_VERIFY_FAILED`). Mount the cluster's
+    trust bundle, the ConfigMap `cluster-trust-bundle` (trust-manager, key
+    `trust-bundle.pem`, in every namespace), and point the client at it:
+
+    ```yaml
+    containers:
+      - name: app
+        envFrom: [{secretRef: {name: {{ $.params.name }}-s3}}]
+        env: [{name: AWS_CA_BUNDLE, value: /etc/lab-ca/trust-bundle.pem}]
+        volumeMounts: [{name: lab-ca, mountPath: /etc/lab-ca, readOnly: true}]
+    volumes:
+      - {name: lab-ca, configMap: {name: cluster-trust-bundle}}
+    ```
+
+    For mc use `--ca-path` / `~/.mc/certs/CAs/`; for Go/curl `SSL_CERT_FILE`.
     {{- end }}
 
     {{ if eq (or .params.deletion_policy "Orphan") "Orphan" -}}
