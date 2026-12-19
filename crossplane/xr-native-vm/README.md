@@ -43,6 +43,10 @@ The AnsibleRun's Vault: `vault-labda` (LabDA `vault-vsphere`) on
 `labda-vsphere`, ansible-run's default `vault` on `labul-proxmox`;
 `dev` with `dotfiles` uses `vault-devvm-dotfiles-reader` on both (0.9.0).
 
+`size` is `changeable` (0.9.1): an order may resize the VM later through
+machinery-order-service (ADR 0009); the fleet repo's `claim-change.py`
+gates the change PR, and a disk never shrinks.
+
 The size rules, a wrong lab and an unknown use case are refusals (`assert`).
 Every order carries the `sthings_build_*` markers; `sthings_build_source` is
 `claim-machinery` unless `build_source` says otherwise.

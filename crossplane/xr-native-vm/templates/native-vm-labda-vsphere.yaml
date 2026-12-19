@@ -14,7 +14,7 @@ metadata:
 spec:
   type: xr-native-vm
   source: oci://ghcr.io/stuttgart-things/xr-native-vm
-  tag: 0.9.0
+  tag: 0.9.1
   # The XR every render of this template is (claim-machinery-api: spec.xr).
   # Clients read the kind from it before rendering; claim-machinery-api
   # refuses a render that is anything else, and tests/lint/template-xr.py
@@ -250,6 +250,10 @@ spec:
       title: Size
       type: string
       default: medium
+      # An order may resize the VM later (machinery-order-service ADR 0009):
+      # the fleet repo's claim-change.py verify-pr gates the change PR, and a
+      # disk never shrinks.
+      changeable: true
       enum:
         - small
         - medium
