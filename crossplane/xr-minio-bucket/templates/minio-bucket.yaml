@@ -125,6 +125,23 @@ spec:
       dataFrom:
         - extract: {key: clusters/<this cluster>/{{ $.params.name }}}
     ```
+
+    The MinIO endpoint has a certificate from the lab CA, which client images
+    do not trust (aws-cli: `CERTIFICATE_VERIFY_FAILED`). Mount the cluster's
+    trust bundle, the ConfigMap `cluster-trust-bundle` (trust-manager, key
+    `trust-bundle.pem`, in every namespace), and point the client at it:
+
+    ```yaml
+    containers:
+      - name: app
+        envFrom: [{secretRef: {name: {{ $.params.name }}-s3}}]
+        env: [{name: AWS_CA_BUNDLE, value: /etc/lab-ca/trust-bundle.pem}]
+        volumeMounts: [{name: lab-ca, mountPath: /etc/lab-ca, readOnly: true}]
+    volumes:
+      - {name: lab-ca, configMap: {name: cluster-trust-bundle}}
+    ```
+
+    For mc use `--ca-path` / `~/.mc/certs/CAs/`; for Go/curl `SSL_CERT_FILE`.
     {{- end }}
 
     {{ if eq (or .params.deletion_policy "Orphan") "Orphan" -}}

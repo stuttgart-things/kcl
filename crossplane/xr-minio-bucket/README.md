@@ -86,6 +86,11 @@ stuttgart-things `vault-minio-buckets`).
   otherwise, and a cluster name that repeats or equals `access_name`.
 - Independent of `user` and `vault`: `user: false` gives the cluster entries
   alone.
+- The usage text shows the ExternalSecret and, since 0.9.1, how a pod
+  trusts the lab CA of the MinIO endpoint: ConfigMap `cluster-trust-bundle`
+  (trust-manager) mounted, `AWS_CA_BUNDLE` pointing at `trust-bundle.pem`.
+  Without it aws-cli fails with `CERTIFICATE_VERIFY_FAILED` (found in the
+  #5615 acceptance on apps-dev).
 - Who may order a bucket for which cluster is not decided here (an open
   machinery-order-service rule); the profile can narrow `clusters` per role.
 
