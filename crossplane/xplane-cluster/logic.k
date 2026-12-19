@@ -1683,7 +1683,9 @@ rancherVaultIssuer = lambda spec: {str:any}, env: {str:any} -> {str:any} {
     # stuttgart-things#5615): one mapping gives every cluster its own policy,
     # e.g. minio-buckets: [minio-buckets-cluster-{cluster}] reads only
     # minio-buckets/clusters/<cluster>/*. The policy must exist in Vault -- a
-    # role with a missing policy simply reads nothing.
+    # role with a missing policy simply reads nothing. platformChild passes
+    # the resolved name (clusterName or metadata.name, 0.34.1): an order that
+    # leaves clusterName to metadata.name, like apps-dev, failed the assert.
     _cluster = spec?.clusterName or ""
     _templated = [p for st in _stores if st != OWN_STORE for p in _storeMap[st] if "{cluster}" in p]
     assert _cluster or len(_templated) == 0, "vault.secretStores uses {cluster} in the EnvironmentConfig for environment '" + _envName + "', but the order has no clusterName"
@@ -2017,7 +2019,7 @@ platformChild = lambda name: str, ns: str, spec: {str:any}, apiEndpoint: str, en
     # NOTE this does not make the endpoint highly available: it is still one
     # node's address. It removes the hand-copied-value failure, not the SPOF.
     # See crossplane-configurations#171.
-    _userVault = rancherVaultIssuer(spec, env) if isRancherProvisioner(spec) else ((spec?.platform or {})?.vaultIssuer or {})
+    _userVault = rancherVaultIssuer(spec | {clusterName = _cluster}, env) if isRancherProvisioner(spec) else ((spec?.platform or {})?.vaultIssuer or {})
     _wantVault = _userVault?.enabled or False
     _hasHost = (_userVault?.kubernetesHost or "") != ""
     _deriveHost = _wantVault and not _hasHost and apiEndpoint != ""
