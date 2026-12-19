@@ -638,7 +638,7 @@ machinery: s.Profile = {
             #            den ZitadelOidcClient -- keine Org-Suche per Name
             #            (instance-level, der schmale Key darf das nicht).
             #            dependsOn zitadel-oidc-client >=v0.3.0 (unten gepinnt).
-            package = "ghcr.io/stuttgart-things/crossplane-configurations/cluster:v0.23.0"
+            package = "ghcr.io/stuttgart-things/crossplane-configurations/cluster:v0.23.1"
             pulls = [
                 "platform"
                 "remote-cluster"
