@@ -1357,6 +1357,18 @@ test_rancher_eso_policy_cluster_placeholder = lambda {
     assert _eso.tokenPolicies == ["read-x", "minio-buckets-cluster-c7"]
 }
 
+# {cluster} without spec.clusterName: the order's metadata.name (0.34.1).
+test_rancher_eso_policy_cluster_placeholder_metadata_name = lambda {
+    _env = {
+        vault = {certManagerPolicies = ["pki-issue"], secretStores = {"minio-buckets" = ["minio-buckets-cluster-{cluster}"]}}
+    }
+    _o = {distribution = "rancher-rke2", secretStores = ["minio-buckets"], platform = {
+        vaultIssuer = {enabled = True}
+    }}
+    _eso = [x for x in l.platformChild("apps-dev", "default", _o, "", _env).spec.vaultIssuer.additionalAuths if x.name == "eso"][0]
+    assert _eso.tokenPolicies == ["minio-buckets-cluster-apps-dev"]
+}
+
 # No stores, no eso auth; other additional auths without tokenPolicies pass.
 test_rancher_without_stores_derives_no_eso = lambda {
     _o = {clusterName = "c7", distribution = "rancher-rke2", platform = {

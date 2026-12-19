@@ -324,7 +324,7 @@ data:
       observability: [read-observability-clusters]
 ```
 
-A policy name may contain `{cluster}` (0.34.0): it becomes the order's `clusterName`, so one mapping gives each cluster a policy of its own, e.g. `minio-buckets: [minio-buckets-cluster-{cluster}]` (bucket keys under `minio-buckets/clusters/<cluster>/`, stuttgart-things#5615). The policy has to exist in Vault.
+A policy name may contain `{cluster}` (0.34.0): it becomes the order's `clusterName`, or `metadata.name` when the order sets none (0.34.1), so one mapping gives each cluster a policy of its own, e.g. `minio-buckets: [minio-buckets-cluster-{cluster}]` (bucket keys under `minio-buckets/clusters/<cluster>/`, stuttgart-things#5615). The policy has to exist in Vault.
 
 The render **fails** on a hand-written `tokenPolicies` (on `vaultIssuer` or any `additionalAuths` entry), a hand-written `eso` entry, a store the environment does not map, and a missing `certManagerPolicies` while the issuer is enabled. The store map doubles as an allow-list: `secretStores: [kubeconfigs]` is rejected.
 
