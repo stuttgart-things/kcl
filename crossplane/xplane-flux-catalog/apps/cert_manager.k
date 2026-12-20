@@ -15,7 +15,7 @@ import ..schema as s
 # (components/extra-certificate exists too — add it when something needs it.)
 certManager: s.App = {
     artifact = "oci://ghcr.io/stuttgart-things/flux/infra/cert-manager"
-    defaultVersion = "v1.200.1"
+    defaultVersion = "v1.282.2"
     components = [
         s.Component {
             name = "install"
