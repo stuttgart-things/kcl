@@ -8,7 +8,7 @@ test_dapr_is_registered = lambda {
 }
 
 test_get_returns_app = lambda {
-    assert c.get("dapr").defaultVersion == "v1.18.1"
+    assert c.get("dapr").defaultVersion == "v1.281.0"
 }
 
 # Every dependsOn must resolve to a component that actually exists — either a
