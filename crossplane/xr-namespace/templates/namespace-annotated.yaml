@@ -11,7 +11,7 @@ metadata:
 spec:
   type: xr-namespace
   source: oci://ghcr.io/stuttgart-things/xr-namespace
-  tag: 0.4.0
+  tag: 0.4.1
   # The XR every render of this template is (claim-machinery-api: spec.xr).
   # Order services (machinery-order-service) offer the template only on the
   # management clusters that take this kind; tests/lint/template-xr.py
@@ -105,3 +105,35 @@ spec:
         string is used). Example for the Harvester "Default" Rancher project so
         the UI lists the VMs: field.cattle.io/projectId=c-cxgxd:p-sfgv4
         Multiple: field.cattle.io/projectId=c-cxgxd:p-sfgv4,owner=team-x
+
+    # Set by machinery-order-service on every order (main.k reads them for
+    # the XR's order labels and annotations). Declared so that
+    # claim-machinery-api lets them through for callers with a role profile,
+    # which may send only the template's parameters (machinery-order-service#112).
+    - name: requested_by
+      title: Requested By
+      type: string
+      default: ""
+      hidden: true
+      description: "the authenticated orderer (stamped by the API)"
+      # With order auth on, set from the login; another value is refused.
+      identity: user
+
+    - name: order_id
+      title: Order ID
+      type: string
+      default: ""
+      hidden: true
+
+    - name: management_cluster
+      title: Management Cluster
+      type: string
+      default: ""
+      hidden: true
+
+    - name: source_path
+      title: Source Path
+      type: string
+      default: ""
+      hidden: true
+      description: "the order's file in the management cluster's orders directory"

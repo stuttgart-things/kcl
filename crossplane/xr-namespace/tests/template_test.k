@@ -34,3 +34,17 @@ test_tag_matches_kcl_mod = lambda {
         t.spec.tag == _v
     }
 }
+
+# The parameters machinery-order-service sets on every order are declared
+# (hidden), or claim-machinery-api refuses them for callers with a role
+# profile (machinery-order-service#112). requested_by is bound to the login.
+test_service_params_declared = lambda {
+    assert all t in _tmpls {
+        all n in ["requested_by", "order_id", "management_cluster", "source_path"] {
+            len([p for p in t.spec.parameters if p.name == n and p.hidden]) == 1
+        }
+    }
+    assert all t in _tmpls {
+        [p.identity for p in t.spec.parameters if p.name == "requested_by"] == ["user"]
+    }
+}
