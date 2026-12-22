@@ -13,7 +13,7 @@ metadata:
 spec:
   type: xr-virtualmachine
   source: oci://ghcr.io/stuttgart-things/xr-virtualmachine
-  tag: 0.2.0
+  tag: 0.3.0
   # The XR every render of this template is (claim-machinery-api: spec.xr).
   # Order services (machinery-order-service) offer the template only on the
   # management clusters that take this kind; tests/lint/template-xr.py
@@ -21,6 +21,31 @@ spec:
   xr:
     apiVersion: resources.stuttgart-things.com/v1alpha1
     kind: XVirtualMachine
+  # How to use what an order of this template built (claim-machinery-api
+  # spec.usage / spec.platformUsage): Markdown, Go text/template. No secrets.
+  usage: |
+    {{- $ip := or .live.address "<address>" -}}
+    VM **`{{ .params.name }}`** ({{ or .params.os "ubuntu24" }}, size {{ or .params.size "small" }})
+    {{- if .live.address }} at `{{ .live.address }}`.{{ else }}. Its address appears here once the VM has one.{{ end }}
+
+    ```bash
+    ssh sthings@{{ $ip }}
+    ```
+
+    The login uses the lab's SSH key. A teardown deletes the VM **and its disk**.
+  platformUsage: |
+    {{ .xr.kind }} `{{ .xr.name }}` on `{{ .cluster.name }}` composes a
+    HarvesterVM of the same name; the VM runs in namespace `vms` on Harvester.
+
+    ```bash
+    kubectl get xvirtualmachine,harvestervm {{ .xr.name }}
+    ```
+  # Who may order at all (admins always). What a role may pick is narrowed in
+  # the deploying claim-machinery-api's profile file.
+  orderRoles:
+    - backstage-platform
+    - backstage-developer
+    - order-vm
   parameters:
     # Template selector
     - name: templateName
@@ -61,13 +86,13 @@ spec:
     - name: size
       title: T-Shirt Size
       type: string
-      default: medium
+      default: small
       enum:
         - small
         - medium
         - large
         - xlarge
-      description: "Maps to cpu/ram/disk (small -> 2CPU/2Gi/32Gi)"
+      description: "small 2/2G/32G, medium 4/4G/64G, large 8/8G/128G, xlarge 16/16G/256G (cpu/ram/disk)"
 
     - name: os
       title: OS / Image
@@ -86,4 +111,41 @@ spec:
       title: Run Ansible
       type: boolean
       default: false
-      description: "Run base-OS Ansible provisioning once the VM reports an IP (requires virtual-machine >=v0.1.6)"
+      description: "Run base-OS Ansible provisioning once the VM reports an IP (golden sthings-* images only)"
+
+    # Set by machinery-order-service on every order (main.k reads them for
+    # the XR's order labels and annotations).
+    - name: owner
+      title: Ordered For
+      type: string
+      default: ""
+      description: "Backstage entity ref of the owner; empty = the orderer"
+      # Only the login or one of its groups (an admin: any).
+      identity: owner
+
+    - name: requested_by
+      title: Requested By
+      type: string
+      default: ""
+      hidden: true
+      description: "the authenticated orderer (stamped by the API)"
+      identity: user
+
+    - name: order_id
+      title: Order ID
+      type: string
+      default: ""
+      hidden: true
+
+    - name: management_cluster
+      title: Management Cluster
+      type: string
+      default: ""
+      hidden: true
+
+    - name: source_path
+      title: Source Path
+      type: string
+      default: ""
+      hidden: true
+      description: "the order's file in the management cluster's orders directory"

@@ -54,13 +54,45 @@ _ansible = _asBool(_ansibleRaw, True)
 _providerRefName = _spec?.providerRef?.name or option("providerRefName") or _params?.providerRefName or ""
 _providerRefKind = _spec?.providerRef?.kind or option("providerRefKind") or _params?.providerRefKind or "ClusterProviderConfig"
 
+# Order metadata (machinery-order-service, harvester#982), as in xr-namespace:
+# the service sends order_id, management_cluster and source_path with every
+# order, claim-machinery-api binds requested_by/owner. source-path is the file
+# the order lives in (the service refuses an XR without it), the order-id label
+# lets the service find its XR through machinery. A direct `kcl run` without
+# them renders the XR as before.
+_orderId = option("order_id") or _params?.order_id or ""
+_managementCluster = option("management_cluster") or _params?.management_cluster or ""
+_sourcePath = option("source_path") or _params?.source_path or ""
+_requestedBy = option("requested_by") or _params?.requested_by or ""
+_owner = option("owner") or _params?.owner or _requestedBy
+_orderLabels: {str:str} = {"stuttgart-things.com/order-id" = _orderId} if _orderId else {}
+_orderAnnotations: {str:str} = {
+    if _managementCluster:
+        "stuttgart-things.com/management-cluster" = _managementCluster
+    if _sourcePath:
+        "stuttgart-things.com/source-path" = _sourcePath
+        # The orders do not prune: deleting is file first, then the XR.
+        "kustomize.toolkit.fluxcd.io/prune" = "disabled"
+    if _requestedBy:
+        "stuttgart-things.com/requested-by" = _requestedBy
+    if _owner:
+        "stuttgart-things.com/owner" = _owner
+    if _orderId:
+        "stuttgart-things.com/order-id" = _orderId
+}
+_metadata = v1.ObjectMeta {
+    name = _name
+    namespace = _claimNamespace
+    if _orderLabels:
+        labels = _orderLabels
+    if _orderAnnotations:
+        annotations = _orderAnnotations
+}
+
 # Minimal Template - only the XRD-required fields.
 if _templateName == "minimal":
     vm.XVirtualMachine {
-        metadata = v1.ObjectMeta {
-            name = _name
-            namespace = _claimNamespace
-        }
+        metadata = _metadata
         spec = vm.ResourcesStuttgartThingsComV1alpha1XVirtualMachineSpec {
             size = _size
             provider = _provider
@@ -71,12 +103,13 @@ if _templateName == "minimal":
 # Harvester Template - provider+environment fixed to harvester (KubeVirt VM on
 # the remote Harvester via the `virtualmachine-harvester` EnvironmentConfig).
 # Exposes only size, os and ansible; mirrors the proven vm-harvester-1 XR.
+# Ansible logs in with the password only the golden sthings-* images carry; on
+# a vanilla image the run fails with "Permission denied (publickey)".
+assert _templateName != "harvester" or not _ansible or _os.startswith("sthings-"), "ansible needs a golden image (sthings-*), not ${_os}"
+
 if _templateName == "harvester":
     vm.XVirtualMachine {
-        metadata = v1.ObjectMeta {
-            name = _name
-            namespace = _claimNamespace
-        }
+        metadata = _metadata
         spec = vm.ResourcesStuttgartThingsComV1alpha1XVirtualMachineSpec {
             size = _size
             provider = "harvester"
@@ -89,10 +122,7 @@ if _templateName == "harvester":
 # Detailed Template - every spec field, with an optional providerRef override.
 if _templateName == "detailed":
     vm.XVirtualMachine {
-        metadata = v1.ObjectMeta {
-            name = _name
-            namespace = _claimNamespace
-        }
+        metadata = _metadata
         spec = vm.ResourcesStuttgartThingsComV1alpha1XVirtualMachineSpec {
             size = _size
             provider = _provider
