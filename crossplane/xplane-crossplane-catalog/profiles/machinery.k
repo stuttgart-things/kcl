@@ -87,6 +87,10 @@ import ..schema as s
 # 0.52.0 (2026-12-24, crossplane-configurations#604/#609): postgres-cluster and
 # postgres-db v0.1.0 added (pilot: apps-dev, from machinery-labul). No new
 # dependsOn floor.
+# 0.53.0 (2026-12-24, crossplane-configurations#604/#611): postgres-cluster
+# v0.2.0, spec.monitoring.enabled (off by default) adds a PodMonitor and alerts
+# on backup, WAL archive and disk. No new precondition unless it is switched on
+# (Prometheus Operator CRDs on the target cluster).
 machinery: s.Profile = {
     crossplaneVersion = "2.4.2"
     packages = [
@@ -878,7 +882,7 @@ machinery: s.Profile = {
         s.Package {
             kind = "Configuration"
             name = "stuttgart-things-crossplane-configurations-postgres-cluster"
-            package = "ghcr.io/stuttgart-things/crossplane-configurations/postgres-cluster:v0.1.0"
+            package = "ghcr.io/stuttgart-things/crossplane-configurations/postgres-cluster:v0.2.0"
         }
         s.Package {
             kind = "Configuration"
