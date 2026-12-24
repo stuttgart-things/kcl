@@ -348,6 +348,7 @@ test_machinery_carries_the_unpulled_configurations = lambda {
     _names = [x.name for x in c.byKind(_p, "Configuration")]
     assert "stuttgart-things-crossplane-configurations-capability" in _names, "capability fehlt — nichts zieht es transitiv nach"
     assert "stuttgart-things-crossplane-configurations-argocd-cluster" in _names, "argocd-cluster fehlt — nichts zieht es transitiv nach"
+    assert all_true([n in _names for n in ["stuttgart-things-crossplane-configurations-postgres-cluster", "stuttgart-things-crossplane-configurations-postgres-db"]]), "postgres-Pakete fehlen — nichts zieht sie transitiv nach"
 
     # Und sie sind wirklich unpulled: tauchte einer der beiden in irgendeinem
     # `pulls` auf, waere dieser Test ab morgen aus dem falschen Grund gruen.

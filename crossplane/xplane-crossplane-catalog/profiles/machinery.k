@@ -83,6 +83,10 @@ import ..schema as s
 # Additive, opt-in per entry. No new dependsOn: vault-secrets (the
 # VaultSecretSet XRD) is a precondition of the field only, and arrives
 # through cluster's dependsOn (installed on machinery-labul/-dev and LabDA).
+#
+# 0.52.0 (2026-12-24, crossplane-configurations#604/#609): postgres-cluster and
+# postgres-db v0.1.0 added (pilot: apps-dev, from machinery-labul). No new
+# dependsOn floor.
 machinery: s.Profile = {
     crossplaneVersion = "2.4.2"
     packages = [
@@ -862,6 +866,24 @@ machinery: s.Profile = {
             kind = "Configuration"
             name = "stuttgart-things-crossplane-configurations-zitadel-oidc-client"
             package = "ghcr.io/stuttgart-things/crossplane-configurations/zitadel-oidc-client:v0.3.0"
+        }
+        # postgres-cluster / postgres-db (crossplane-configurations#604): a shared
+        # CloudNativePG cluster on a target cluster, and one database with its own
+        # role in it. Nothing pulls them. Their dependsOn is met: provider-kubernetes,
+        # function-kcl and function-auto-ready above, vault-secrets >=v0.4.0 through
+        # cluster.
+        # Inert without an XR. Facts of the environment, not here: the Vault mount
+        # `postgres`, and on the target cluster CloudNativePG >= 1.30, the Barman
+        # Cloud plugin and the secret stores.
+        s.Package {
+            kind = "Configuration"
+            name = "stuttgart-things-crossplane-configurations-postgres-cluster"
+            package = "ghcr.io/stuttgart-things/crossplane-configurations/postgres-cluster:v0.1.0"
+        }
+        s.Package {
+            kind = "Configuration"
+            name = "stuttgart-things-crossplane-configurations-postgres-db"
+            package = "ghcr.io/stuttgart-things/crossplane-configurations/postgres-db:v0.1.0"
         }
         # capability und argocd-cluster: NICHTS zieht die beiden ueber dependsOn,
         # sie existieren also nur dort, wo jemand sie installiert. Auf u26-kind3
