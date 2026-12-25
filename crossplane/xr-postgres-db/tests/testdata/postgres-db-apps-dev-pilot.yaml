@@ -1,0 +1,26 @@
+---
+# The first database in the shared Postgres on apps-dev (postgres-apps-dev.yaml),
+# pilot of crossplane-configurations#604.
+#
+# Orphan (the default): deleting the XR leaves database, role and credentials.
+apiVersion: database.stuttgart-things.com/v1alpha1
+kind: PostgresDB
+metadata:
+  name: apps-dev-pilot
+  namespace: default
+  annotations:
+    stuttgart-things.com/management-cluster: machinery-labul
+    stuttgart-things.com/source-path: clusters/labul/proxmox/machinery-labul-xrs/postgres-db-apps-dev-pilot.yaml
+    kustomize.toolkit.fluxcd.io/prune: disabled
+spec:
+  clusterName: apps-dev
+  postgresCluster:
+    name: shared
+    namespace: postgres-shared
+  database: pilot
+  # Reads the credentials at postgres/users/sthings/apps-dev-shared-pilot.
+  owner: user:default/sthings
+  # Gets the Secret postgres-pilot.
+  app:
+    namespace: postgres-pilot
+  deletionPolicy: Orphan

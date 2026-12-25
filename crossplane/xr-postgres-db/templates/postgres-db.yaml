@@ -1,0 +1,182 @@
+---
+# One database with its own role in a shared Postgres (CloudNativePG): the
+# PostgresDB XR of crossplane-configurations database/postgres-db.
+apiVersion: resources.stuttgart-things.com/v1alpha1
+kind: ClaimTemplate
+metadata:
+  name: postgres-db
+  title: Postgres Database
+  description: A database with its own user in the shared, backed-up Postgres cluster. The password is generated in Vault; the app finds it as a Secret in its namespace.
+  tags:
+    - postgres
+    - database
+    - crossplane
+spec:
+  type: xr-postgres-db
+  source: oci://ghcr.io/stuttgart-things/xr-postgres-db
+  tag: 0.1.0
+  xr:
+    apiVersion: database.stuttgart-things.com/v1alpha1
+    kind: PostgresDB
+  # Markdown, Go text/template over .order .params .xr .live .cluster. Where
+  # the credentials are, never what they are. Host, Secret, VaultPath and
+  # Retention are infoFields of machinery's watch set (flux cicd/machinery).
+  usage: |
+    {{- $i := .live.info }}
+    {{- $db := or $i.Database "<database>" }}
+    {{- $host := or $i.Host "<host>" }}
+    {{- $ns := or .params.app_namespace (printf "postgres-%v" .params.name) }}
+    {{- $secret := printf "postgres-%v" .params.name }}
+    {{- $vault := "" }}{{ with .cluster.values }}{{ $vault = index . "vault.addr" }}{{ end -}}
+    Postgres database **`{{ $db }}`** in the shared cluster `{{ or .params.cluster "shared" }}`.
+
+    | | |
+    |---|---|
+    | Host | `{{ $host }}` (only reachable inside the cluster) |
+    | Port | `5432` |
+    | Database | `{{ $db }}` |
+    | User | `{{ $db }}` |
+    | Connections | at most `{{ or .params.connection_limit "20" }}` |
+
+    **Password for the app.** Secret `{{ $secret }}` in namespace `{{ $ns }}`, with
+    `username`, `password`, `database`, `host`, `port` and `uri`:
+
+    ```yaml
+    env:
+      - name: DATABASE_URL
+        valueFrom: {secretKeyRef: {name: {{ $secret }}, key: uri}}
+    ```
+
+    **Password for you.** Entry `{{ or $i.VaultPath "<shown once the order is Ready>" }}` in
+    {{ if $vault }}[Vault]({{ $vault }}){{ else }}Vault{{ end }}: log in with method **OIDC**, role `developer`.
+    {{- if eq (printf "%v" .order.ownerKind) "group" }} Every member of team `{{ .order.ownerName }}` may read it.{{ end }}
+
+    **psql**, from a pod in the cluster. It asks for the password:
+
+    ```bash
+    psql "host={{ $host }} port=5432 dbname={{ $db }} user={{ $db }} sslmode=verify-full sslrootcert=ca.crt"
+    ```
+
+    `ca.crt` is the CA certificate of the Postgres cluster; the platform team
+    hands it out. Connections without TLS are refused.
+
+    **Backup.** The whole cluster is backed up every day{{ with $i.Retention }} and kept for {{ . }}{{ end }}. To get
+    data back, ask the platform team.
+
+    {{ if eq (printf "%v" (or .params.deletion_policy "Orphan")) "Delete" -}}
+    **A teardown deletes the database with all its data.**
+    {{- else -}}
+    A teardown keeps the database and its password. Only the same owner gets
+    them back, by ordering the same name again.
+    {{- end }}
+  platformUsage: |
+    {{- $i := .live.info }}
+    {{- $pg := or .params.cluster "shared" -}}
+    PostgresDB `{{ .xr.namespace }}/{{ .xr.name }}` on `{{ .cluster.name }}`, database `{{ or $i.Database "?" }}` on
+    `{{ or $i.Cluster "?" }}` in the CNPG cluster `postgres-{{ $pg }}/{{ $pg }}`.
+    {{- with $i.Message }} Message: {{ . }}{{ end }}
+
+    ```bash
+    # {{ .cluster.name }}
+    kubectl -n {{ .xr.namespace }} get postgresdb {{ .xr.name }}
+    # {{ or $i.Cluster "target cluster" }}
+    kubectl -n postgres-{{ $pg }} get database,databaserole {{ $pg }}-{{ .params.name }}
+    kubectl -n postgres-{{ $pg }} get backup,scheduledbackup
+    # CA for sslmode=verify-full (ca.crt only, never ca.key)
+    kubectl -n postgres-{{ $pg }} get secret {{ $pg }}-ca -o jsonpath='{.data.ca\.crt}' | base64 -d
+    ```
+
+    **Backup.** Barman, whole instance and WAL, target in ObjectStore
+    `postgres-{{ $pg }}/{{ $pg }}`; archiving: `{{ or $i.Archiving "?" }}`.
+
+    **Restore of one database.** Recover into a temporary `PostgresCluster`
+    (`recovery`, another `serverName`), then `pg_dump` and `pg_restore`.
+
+    **Teardown.** Deletion policy `{{ or .params.deletion_policy "Orphan" }}`:
+    {{- if eq (printf "%v" (or .params.deletion_policy "Orphan")) "Delete" }} database, role and Vault entries go.
+    {{- else }} database, role and Vault entries stay, and ConfigMap
+    `postgres-{{ $pg }}/{{ $pg }}-{{ .params.name }}-claim` keeps the name for its owner.
+    {{- end }}
+  # Who may order at all; admins may anyway. What a role may pick is narrowed
+  # in the deploying claim-machinery-api's profile file.
+  orderRoles:
+    - backstage-platform
+    - backstage-developer
+    - order-database
+  parameters:
+    - name: name
+      title: Database Name
+      type: string
+      required: true
+      pattern: "^[a-z][a-z0-9-]{1,38}[a-z0-9]$"
+      minLength: 3
+      maxLength: 40
+      description: "3-40 characters, a-z 0-9 -. Database and user get this name with _ instead of -. Cannot be changed later."
+
+    # Which clusters exist: POSTGRES_CLUSTERS in render/render.k.
+    - name: cluster
+      title: Postgres Cluster
+      type: string
+      default: shared
+      enum:
+        - shared
+      description: "The shared Postgres the database is created in"
+
+    - name: app_namespace
+      title: App Namespace
+      type: string
+      default: ""
+      pattern: "^$|^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$"
+      description: "Namespace that gets the Secret with the credentials. Created if missing, never deleted. Empty = postgres-<name>"
+
+    - name: connection_limit
+      title: Connection Limit
+      type: integer
+      default: 20
+      changeable: true
+      enum: ["5", "10", "20", "50"]
+      description: "Connections the database user may have open at once. The Postgres is shared."
+
+    - name: deletion_policy
+      title: On Teardown
+      type: string
+      default: Orphan
+      enum:
+        - Orphan
+        - Delete
+      description: "Orphan (default): database and password stay, only the same owner gets them back. Delete: the database is dropped with all its data."
+
+    # ---- who and where
+    - name: owner
+      title: Ordered For
+      type: string
+      default: ""
+      description: "Backstage entity ref of the owner, who may read the password; empty = the orderer"
+      identity: owner
+
+    - name: requested_by
+      title: Requested By
+      type: string
+      default: ""
+      hidden: true
+      description: "the authenticated orderer (stamped by the API)"
+      identity: user
+
+    # Set by the order service.
+    - name: order_id
+      title: Order ID
+      type: string
+      default: ""
+      hidden: true
+
+    - name: management_cluster
+      title: Management Cluster
+      type: string
+      default: ""
+      hidden: true
+
+    - name: source_path
+      title: Source Path
+      type: string
+      default: ""
+      hidden: true
