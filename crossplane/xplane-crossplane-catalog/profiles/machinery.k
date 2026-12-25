@@ -91,6 +91,9 @@ import ..schema as s
 # v0.2.0, spec.monitoring.enabled (off by default) adds a PodMonitor and alerts
 # on backup, WAL archive and disk. No new precondition unless it is switched on
 # (Prometheus Operator CRDs on the target cluster).
+# 0.54.0 (2026-12-25, crossplane-configurations#604/#612): postgres-db v0.2.0, a
+# database left behind by a deleted order only goes back to its owner. Running
+# databases keep everything and get a claim ConfigMap. No new dependsOn.
 machinery: s.Profile = {
     crossplaneVersion = "2.4.2"
     packages = [
@@ -887,7 +890,7 @@ machinery: s.Profile = {
         s.Package {
             kind = "Configuration"
             name = "stuttgart-things-crossplane-configurations-postgres-db"
-            package = "ghcr.io/stuttgart-things/crossplane-configurations/postgres-db:v0.1.0"
+            package = "ghcr.io/stuttgart-things/crossplane-configurations/postgres-db:v0.2.0"
         }
         # capability und argocd-cluster: NICHTS zieht die beiden ueber dependsOn,
         # sie existieren also nur dort, wo jemand sie installiert. Auf u26-kind3
