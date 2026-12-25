@@ -14,7 +14,7 @@ ClaimTemplate: [`templates/postgres-db.yaml`](templates/postgres-db.yaml),
 |---|---|---|
 | `name` | required | 3-40 characters `a-z 0-9 -`. Database and user get it with `_` instead of `-` |
 | `cluster` | `shared` | shared Postgres cluster, see below |
-| `app_namespace` | `postgres-<name>` | gets the Secret `postgres-<name>`; created if missing. Namespaces of the cluster itself are refused |
+| `app_namespace` | `postgres-<name>` | where the app finds its credentials, as `postgres-<name>`; created if missing. Namespaces of the cluster itself are refused |
 | `connection_limit` | `20` | 5, 10, 20 or 50. The only parameter an order may change later |
 | `deletion_policy` | `Orphan` | what a teardown does: `Orphan` keeps database and password for the same owner, `Delete` drops both |
 | `owner` | the orderer | who may read the password, and who gets a left-behind name back |
