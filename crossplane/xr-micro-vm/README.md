@@ -17,7 +17,7 @@ ClaimTemplate: [`templates/micro-vm.yaml`](templates/micro-vm.yaml),
 | `allowed_hosts` | none | more host names to reach over HTTPS, separated by commas. The only parameter an order may change later |
 | `owner` | the orderer | the one user who may log in. A team is refused |
 | `cluster` | `apps-dev` | hidden: where it runs |
-| `runtime_class` | `kata-qemu` | hidden: the Kata RuntimeClass there |
+| `runtime_class` | `kata` | hidden: the Kata RuntimeClass there |
 
 `requested_by`, `order_id`, `management_cluster`, `source_path` and
 `environment_config` are set by the services.
