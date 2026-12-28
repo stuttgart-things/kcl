@@ -16,14 +16,14 @@ ClaimTemplate: [`templates/micro-vm.yaml`](templates/micro-vm.yaml),
 | `size` | `S` | `S` or `M` |
 | `allowed_hosts` | none | more host names to reach over HTTPS, separated by commas. The only parameter an order may change later |
 | `owner` | the orderer | the one user who may log in. A team is refused |
-| `cluster` | `apps-dev` | hidden: where it runs |
+| `cluster` | `kata-labul` | hidden: where it runs |
 | `runtime_class` | `kata` | hidden: the Kata RuntimeClass there |
 
 `requested_by`, `order_id`, `management_cluster`, `source_path` and
 `environment_config` are set by the services.
 
-`cluster` and `runtime_class` are defaults, not decisions: Kata is still being
-tested (stuttgart-things/stuttgart-things#5771). The lab's claim-machinery-api
+`kata-labul` is the LabUL cluster with Kata (stuttgart-things/stuttgart-things#5771).
+The lab's claim-machinery-api
 profile should pin both for everyone but admins.
 
 ## What an order needs besides this module

@@ -24,7 +24,7 @@ test_defaults = lambda {
         size = "S"
         allowedHosts = []
         owner = "user:default/mcfly"
-        clusterName = "apps-dev"
+        clusterName = "kata-labul"
         runtimeClassName = "kata"
         environmentConfig = "labul"
     }, yaml.encode(_got[0].spec)

@@ -47,14 +47,14 @@ spec:
     what you need to Git. A teardown removes everything.
   platformUsage: |
     {{- $i := .live.info -}}
-    MicroVM `{{ .xr.namespace }}/{{ .xr.name }}` on `{{ .cluster.name }}`, runs on `{{ or .params.cluster "apps-dev" }}` with
+    MicroVM `{{ .xr.namespace }}/{{ .xr.name }}` on `{{ .cluster.name }}`, runs on `{{ or .params.cluster "kata-labul" }}` with
     RuntimeClass `{{ or .params.runtime_class "kata" }}`.
     {{- with $i.Message }} Message: {{ . }}{{ end }}
 
     ```bash
     # {{ .cluster.name }}
     kubectl -n {{ .xr.namespace }} get microvm {{ .xr.name }}
-    # {{ or .params.cluster "apps-dev" }}
+    # {{ or .params.cluster "kata-labul" }}
     kubectl -n microvm-{{ .xr.name }} get pod,httproute,ciliumnetworkpolicy
     # which names and hosts were refused
     hubble observe -n microvm-{{ .xr.name }} --verdict DROPPED
@@ -103,7 +103,7 @@ spec:
     - name: cluster
       title: Cluster
       type: string
-      default: apps-dev
+      default: kata-labul
       hidden: true
       pattern: "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$"
       description: "Cluster the micro-VM runs on"

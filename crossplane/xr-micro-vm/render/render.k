@@ -39,7 +39,7 @@ render = lambda p: {str:} -> [{str:}] {
 
     _mgmt = _str(p, "management_cluster", "machinery-labul")
     assert _mgmt in ORDERS_DIRS, "management cluster ${_mgmt} offers no micro-VMs"
-    _cluster = _str(p, "cluster", "apps-dev")
+    _cluster = _str(p, "cluster", "kata-labul")
     assert regex.match(_cluster, _NAME), "cluster must be a cluster name, got ${_cluster}"
     _runtimeClass = _str(p, "runtime_class", "kata")
     assert regex.match(_runtimeClass, _NAME), "runtime_class must be the name of a RuntimeClass, got ${_runtimeClass}"
