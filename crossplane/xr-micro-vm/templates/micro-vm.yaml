@@ -1,0 +1,159 @@
+---
+# A throwaway micro-VM with VS Code in the browser: the MicroVM XR of
+# crossplane-configurations machinery/micro-vm.
+apiVersion: resources.stuttgart-things.com/v1alpha1
+kind: ClaimTemplate
+metadata:
+  name: micro-vm
+  title: Micro-VM
+  description: A throwaway micro-VM with its own kernel and VS Code in the browser. The network is closed except for the hosts you name.
+  tags:
+    - micro-vm
+    - kata
+    - vscode
+    - crossplane
+spec:
+  type: xr-micro-vm
+  source: oci://ghcr.io/stuttgart-things/xr-micro-vm
+  tag: 0.1.0
+  xr:
+    apiVersion: resources.stuttgart-things.com/v1alpha1
+    kind: MicroVM
+  # Markdown, Go text/template over .order .params .xr .live .cluster. URL and
+  # Message are infoFields of machinery's watch set (flux cicd/machinery).
+  usage: |
+    {{- $i := .live.info }}
+    {{- $url := or $i.URL "" -}}
+    Your micro-VM **`{{ .xr.name }}`** (size {{ or .params.size "S" }}).
+
+    **How to get in.** Open {{ if $url }}<{{ $url }}>{{ else }}the address shown here once the order is Ready{{ end }} and log in with
+    ZITADEL. Only you can: the login is tied to `{{ or .params.owner .params.requested_by "the orderer" }}`.
+    VS Code opens in the browser, its terminal runs inside the micro-VM.
+
+    **Your own kernel.** `uname -r` in the terminal shows it.
+
+    **Network.** Closed, except for the lab's registry for base images and the
+    LLM gateway{{ with .params.allowed_hosts }}, plus `{{ . }}`{{ end }}. Anything else fails already at the name lookup.
+
+    **You need another host?** Change the order, with the full list:
+
+    ```bash
+    claims orders change {{ or .order.id "<order>" }} -p allowed_hosts={{ with .params.allowed_hosts }}{{ . }},{{ end }}<host>
+    ```
+
+    Once the platform team has approved it, the host is open. The micro-VM keeps running.
+
+    **Nothing here is kept.** If the micro-VM restarts, your files are gone. Push
+    what you need to Git. A teardown removes everything.
+  platformUsage: |
+    {{- $i := .live.info -}}
+    MicroVM `{{ .xr.namespace }}/{{ .xr.name }}` on `{{ .cluster.name }}`, runs on `{{ or .params.cluster "kata-labul" }}` with
+    RuntimeClass `{{ or .params.runtime_class "kata" }}`.
+    {{- with $i.Message }} Message: {{ . }}{{ end }}
+
+    ```bash
+    # {{ .cluster.name }}
+    kubectl -n {{ .xr.namespace }} get microvm {{ .xr.name }}
+    # {{ or .params.cluster "kata-labul" }}
+    kubectl -n microvm-{{ .xr.name }} get pod,httproute,ciliumnetworkpolicy
+    # which names and hosts were refused
+    hubble observe -n microvm-{{ .xr.name }} --verdict DROPPED
+    ```
+
+    **Approving a host.** It opens port 443 to every IP the name resolves to, so
+    other services behind the same CDN as well.
+
+    **Teardown.** The namespace `microvm-{{ .xr.name }}`, the ZITADEL client and its Vault
+    entry go.
+  # Who may order at all; admins may anyway. What a role may pick is narrowed
+  # in the deploying claim-machinery-api's profile file.
+  orderRoles:
+    - backstage-platform
+    - backstage-developer
+  parameters:
+    - name: name
+      title: Name
+      type: string
+      required: true
+      pattern: "^[a-z][a-z0-9-]{1,38}[a-z0-9]$"
+      minLength: 3
+      maxLength: 40
+      description: "3-40 characters, a-z 0-9 -. Cannot be changed later."
+
+    - name: size
+      title: Size
+      type: string
+      default: S
+      enum:
+        - S
+        - M
+      description: "S: 2 CPU, 4 Gi memory, 20 Gi disk. M: 4 CPU, 8 Gi memory, 40 Gi disk. Cannot be changed later."
+
+    - name: allowed_hosts
+      title: Additional Allowed Hosts
+      type: string
+      default: ""
+      changeable: true
+      pattern: "^$|^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z][a-z0-9-]*[a-z0-9](,([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z][a-z0-9-]*[a-z0-9])*$"
+      description: "Host names the micro-VM may reach over HTTPS, separated by commas, at most 20. No https://, no wildcards. Empty = only the registry for base images and the LLM gateway. Can be changed later."
+
+    # ---- set by the platform
+    # Which cluster has Kata, and under which name, is a fact of the lab: its
+    # claim-machinery-api profile narrows both.
+    - name: cluster
+      title: Cluster
+      type: string
+      default: kata-labul
+      hidden: true
+      pattern: "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$"
+      description: "Cluster the micro-VM runs on"
+
+    - name: runtime_class
+      title: Runtime Class
+      type: string
+      default: kata
+      hidden: true
+      pattern: "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$"
+      description: "Name of the Kata RuntimeClass on that cluster"
+
+    # ---- who and where
+    - name: owner
+      title: Ordered For
+      type: string
+      default: ""
+      description: "Backstage ref of the one user who may log in (user:default/<name>, no team); empty = the orderer"
+      identity: owner
+
+    - name: requested_by
+      title: Requested By
+      type: string
+      default: ""
+      hidden: true
+      description: "the authenticated orderer (stamped by the API)"
+      identity: user
+
+    # Set by the order service.
+    - name: environment_config
+      title: Environment Config
+      type: string
+      default: labul
+      hidden: true
+      description: "Selects the lab's EnvironmentConfig"
+
+    - name: order_id
+      title: Order ID
+      type: string
+      default: ""
+      hidden: true
+
+    - name: management_cluster
+      title: Management Cluster
+      type: string
+      default: ""
+      hidden: true
+
+    - name: source_path
+      title: Source Path
+      type: string
+      default: ""
+      hidden: true
