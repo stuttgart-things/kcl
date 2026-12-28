@@ -94,6 +94,8 @@ import ..schema as s
 # 0.54.0 (2026-12-25, crossplane-configurations#604/#612): postgres-db v0.2.0, a
 # database left behind by a deleted order only goes back to its owner. Running
 # databases keep everything and get a claim ConfigMap. No new dependsOn.
+# 0.55.0 (2026-12-28, crossplane-configurations#616/#619): micro-vm v0.1.0 added
+# (target: kata-labul, from machinery-labul). No new dependsOn floor.
 machinery: s.Profile = {
     crossplaneVersion = "2.4.2"
     packages = [
@@ -891,6 +893,16 @@ machinery: s.Profile = {
             kind = "Configuration"
             name = "stuttgart-things-crossplane-configurations-postgres-db"
             package = "ghcr.io/stuttgart-things/crossplane-configurations/postgres-db:v0.2.0"
+        }
+        # micro-vm (crossplane-configurations#616): a throwaway micro-VM with
+        # VS Code on a target cluster. Nothing pulls it. Its dependsOn is met by
+        # provider-kubernetes, zitadel-oidc-client and the functions above.
+        # Inert without an XR. Facts of the environment, not here: its
+        # EnvironmentConfig, and on the target cluster Kata, Cilium and a Gateway.
+        s.Package {
+            kind = "Configuration"
+            name = "stuttgart-things-crossplane-configurations-micro-vm"
+            package = "ghcr.io/stuttgart-things/crossplane-configurations/micro-vm:v0.1.0"
         }
         # capability und argocd-cluster: NICHTS zieht die beiden ueber dependsOn,
         # sie existieren also nur dort, wo jemand sie installiert. Auf u26-kind3
