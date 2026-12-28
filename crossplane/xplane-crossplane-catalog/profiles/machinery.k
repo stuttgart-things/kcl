@@ -96,6 +96,9 @@ import ..schema as s
 # databases keep everything and get a claim ConfigMap. No new dependsOn.
 # 0.55.0 (2026-12-28, crossplane-configurations#616/#619): micro-vm v0.1.0 added
 # (target: kata-labul, from machinery-labul). No new dependsOn floor.
+# 0.56.0 (2026-12-28, crossplane-configurations#616/#622): micro-vm v0.2.0, a lab
+# can replace the login proxy's error page (errorPage in the EnvironmentConfig).
+# No new dependsOn.
 machinery: s.Profile = {
     crossplaneVersion = "2.4.2"
     packages = [
@@ -902,7 +905,7 @@ machinery: s.Profile = {
         s.Package {
             kind = "Configuration"
             name = "stuttgart-things-crossplane-configurations-micro-vm"
-            package = "ghcr.io/stuttgart-things/crossplane-configurations/micro-vm:v0.1.0"
+            package = "ghcr.io/stuttgart-things/crossplane-configurations/micro-vm:v0.2.0"
         }
         # capability und argocd-cluster: NICHTS zieht die beiden ueber dependsOn,
         # sie existieren also nur dort, wo jemand sie installiert. Auf u26-kind3
