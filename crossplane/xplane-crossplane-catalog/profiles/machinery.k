@@ -102,7 +102,7 @@ import ..schema as s
 # 0.57.0 (2026-12-29, crossplane-configurations#616/#624): platform v0.10.1, the
 # Vault reviewer token stays out of Objects. provider-kubernetes must not run with
 # --sanitize-secrets below this version. No new dependsOn.
-# 0.58.0 (2026-12-29, crossplane-configurations#616/#623): micro-vm-host v0.1.0
+# 0.58.0 (2026-12-29, crossplane-configurations#616/#623/#625): micro-vm-host v0.1.1
 # added, micro-vm v0.3.0 (providerConfigName in the EnvironmentConfig, unchanged
 # without it). No new dependsOn floor.
 machinery: s.Profile = {
@@ -918,7 +918,7 @@ machinery: s.Profile = {
             name = "stuttgart-things-crossplane-configurations-micro-vm"
             package = "ghcr.io/stuttgart-things/crossplane-configurations/micro-vm:v0.3.0"
         }
-        # micro-vm-host (crossplane-configurations#623): prepares a target cluster
+        # micro-vm-host (crossplane-configurations#623/#625): prepares a target cluster
         # for micro-vm (Kata, narrow access, checks). Nothing pulls it, its
         # dependsOn is met by provider-kubernetes and the functions above. Inert
         # without an XR. Needs micro-vm >= v0.3.0 with providerConfigName set, and
@@ -927,7 +927,7 @@ machinery: s.Profile = {
         s.Package {
             kind = "Configuration"
             name = "stuttgart-things-crossplane-configurations-micro-vm-host"
-            package = "ghcr.io/stuttgart-things/crossplane-configurations/micro-vm-host:v0.1.0"
+            package = "ghcr.io/stuttgart-things/crossplane-configurations/micro-vm-host:v0.1.1"
         }
         # capability und argocd-cluster: NICHTS zieht die beiden ueber dependsOn,
         # sie existieren also nur dort, wo jemand sie installiert. Auf u26-kind3
