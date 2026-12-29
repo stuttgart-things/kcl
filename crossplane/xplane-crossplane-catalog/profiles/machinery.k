@@ -99,6 +99,9 @@ import ..schema as s
 # 0.56.0 (2026-12-28, crossplane-configurations#616/#622): micro-vm v0.2.0, a lab
 # can replace the login proxy's error page (errorPage in the EnvironmentConfig).
 # No new dependsOn.
+# 0.57.0 (2026-12-29, crossplane-configurations#616/#624): platform v0.10.1, the
+# Vault reviewer token stays out of Objects. provider-kubernetes must not run with
+# --sanitize-secrets below this version. No new dependsOn.
 machinery: s.Profile = {
     crossplaneVersion = "2.4.2"
     packages = [
@@ -464,7 +467,12 @@ machinery: s.Profile = {
             # (LabUL vault-cluster-eso, stuttgart-things#5016 A2), the auth
             # stays local. xplane-platform 0.27.0. cluster v0.19.0 dependsOn
             # >=v0.10.0. dependsOn unchanged.
-            package = "ghcr.io/stuttgart-things/crossplane-configurations/platform:v0.10.0"
+            #
+            # v0.10.1: with autoReviewer the token goes into a connection Secret,
+            # no longer through the status and spec of Objects. A running cluster
+            # keeps the old Secret until no auth names it. xplane-platform 0.28.0.
+            # dependsOn unchanged.
+            package = "ghcr.io/stuttgart-things/crossplane-configurations/platform:v0.10.1"
             pulls = ["cni", "flux-init", "flux-apps", "ip-reservation", "vault-auth", "vault-k8s-auth", "vault-pki-secrets"]
         }
         s.Package {
