@@ -276,33 +276,31 @@ _reviewerSecretsInUse = lambda ocds: {str:}, authKeys: [str] -> [str] {
     [a.backendConfig.secretName for auths in _auths for a in auths if a?.backendConfig?.secretName]
 }
 
-reviewerPlan = lambda {
-    ocds: {str:},
-    readKey: str,
-    secret: str,
-    oldKey: str,
-    oldSecret: str,
-    authKeys: [str],
-} -> {str:} {
+reviewerPlan = lambda ocds: {str:}, name: str, authKeys: [str] -> {str:} {
     """Which reviewer Secret the VaultK8sAuths read, and what stays meanwhile.
 
-    `readKey` is the Object that writes `secret` as its connection Secret.
-    `oldKey` is the Object up to 0.27.0, which carried the token in its spec.
+    `<name>-reviewer-read` is the Object that writes `<name>-reviewer-conn` as its
+    connection Secret. `<name>-reviewer-secret` is the Object up to 0.27.0, which
+    carried the token in its spec and wrote the Secret `<name>-reviewer`.
 
-    Ready alone does not prove that `secret` exists: provider-kubernetes sets it
+    Ready alone does not prove that the Secret exists: provider-kubernetes sets it
     before it reads the connection details. A failed read clears Synced.
 
-    One-way once a VaultK8sAuth reads `secret`: a failed read must not take the
-    reviewer off a mount that works. The old Object stays until no VaultK8sAuth
+    One-way once a VaultK8sAuth reads the new Secret: a failed read must not take
+    the reviewer off a mount that works. The old Object stays until no VaultK8sAuth
     names its Secret any more.
     """
+    _readKey = "{}-reviewer-read".format(name)
+    _oldKey = "{}-reviewer-secret".format(name)
+    _new = "{}-reviewer-conn".format(name)
+    _oldSecret = "{}-reviewer".format(name)
     _inUse = _reviewerSecretsInUse(ocds, authKeys)
-    _written = secret in _inUse or (_hasCondition(ocds, readKey, "Ready") and _hasCondition(ocds, readKey, "Synced"))
-    _old = oldKey in ocds
+    _written = _new in _inUse or (_hasCondition(ocds, _readKey, "Ready") and _hasCondition(ocds, _readKey, "Synced"))
+    _old = _oldKey in ocds
     {
         available = _written or _old
-        secret = secret if _written or not _old else oldSecret
-        keepOld = _old and (not _written or oldSecret in _inUse)
+        secret = _new if _written or not _old else _oldSecret
+        keepOld = _old and (not _written or _oldSecret in _inUse)
     }
 }
 

@@ -305,7 +305,7 @@ _viAutoReviewer = _viSpec.autoReviewer if "autoReviewer" in _viSpec else (not _v
 # Up to 0.27.0: an Object that carried the token in its spec. Only kept while a
 # running cluster moves off its Secret.
 _viReviewerOldKey = "{}-reviewer-secret".format(_name)
-_viReviewer = l.reviewerPlan(_ocds, _viReviewerReadKey, _viReviewerMgmtSecret, _viReviewerOldKey, "{}-reviewer".format(_name), [_vaultAuthKey] + [l.foreignVaultAuthKey(_name, pc) for pc, _ in l.foreignAuths(_spec)])
+_viReviewer = l.reviewerPlan(_ocds, _name, [_vaultAuthKey] + [l.foreignVaultAuthKey(_name, pc) for pc, _ in l.foreignAuths(_spec)])
 
 # The reviewer secret the VaultK8sAuth reads, and whether it is available yet.
 _viEffReviewerSecret = _viReviewer.secret if _viAutoReviewer else (_viSpec?.reviewerSecret or "")

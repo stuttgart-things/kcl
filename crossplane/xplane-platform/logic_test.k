@@ -1033,7 +1033,7 @@ test_own_kv_provider_config_needs_own_kv_mount = lambda {
 
 # --- reviewerPlan ---
 _plan = lambda ocds: {str:} -> {str:} {
-    l.reviewerPlan(ocds, "p-reviewer-read", "p-reviewer-conn", "p-reviewer-secret", "p-reviewer", ["p-vault-auth", "p-vault-auth-bao"])
+    l.reviewerPlan(ocds, "p", ["p-vault-auth", "p-vault-auth-bao"])
 }
 
 _readObj = lambda ready: str, synced: str -> {str:} {
