@@ -266,6 +266,44 @@ certManagerReady = lambda ocds: {str:}, key: str -> bool {
     len([s for s in _subsets if len(s?.addresses or []) > 0]) > 0
 }
 
+_hasCondition = lambda ocds: {str:}, key: str, t: str -> bool {
+    _conds = (ocds[key].Resource?.status?.conditions or []) if key in ocds else []
+    len([c for c in _conds if c?.type == t and c?.status == "True"]) > 0
+}
+
+_reviewerSecretsInUse = lambda ocds: {str:}, authKeys: [str] -> [str] {
+    _auths = [ocds[k].Resource?.spec?.k8sAuths or [] for k in authKeys if k in ocds]
+    [a.backendConfig.secretName for auths in _auths for a in auths if a?.backendConfig?.secretName]
+}
+
+reviewerPlan = lambda ocds: {str:}, name: str, authKeys: [str] -> {str:} {
+    """Which reviewer Secret the VaultK8sAuths read, and what stays meanwhile.
+
+    `<name>-reviewer-read` is the Object that writes `<name>-reviewer-conn` as its
+    connection Secret. `<name>-reviewer-secret` is the Object up to 0.27.0, which
+    carried the token in its spec and wrote the Secret `<name>-reviewer`.
+
+    Ready alone does not prove that the Secret exists: provider-kubernetes sets it
+    before it reads the connection details. A failed read clears Synced.
+
+    One-way once a VaultK8sAuth reads the new Secret: a failed read must not take
+    the reviewer off a mount that works. The old Object stays until no VaultK8sAuth
+    names its Secret any more.
+    """
+    _readKey = "{}-reviewer-read".format(name)
+    _oldKey = "{}-reviewer-secret".format(name)
+    _new = "{}-reviewer-conn".format(name)
+    _oldSecret = "{}-reviewer".format(name)
+    _inUse = _reviewerSecretsInUse(ocds, authKeys)
+    _written = _new in _inUse or (_hasCondition(ocds, _readKey, "Ready") and _hasCondition(ocds, _readKey, "Synced"))
+    _old = _oldKey in ocds
+    {
+        available = _written or _old
+        secret = _new if _written or not _old else _oldSecret
+        keepOld = _old and (not _written or _oldSecret in _inUse)
+    }
+}
+
 gateOpen = lambda ready: bool, exists: bool -> bool {
     """Should a gated child be emitted?
 

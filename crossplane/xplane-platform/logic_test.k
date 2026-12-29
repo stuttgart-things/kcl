@@ -1030,3 +1030,41 @@ test_own_kv_provider_config_needs_own_kv_mount = lambda {
     assert len(_p) == 1
     assert "without ownKvMount" in _p[0]
 }
+
+# --- reviewerPlan ---
+_plan = lambda ocds: {str:} -> {str:} {
+    l.reviewerPlan(ocds, "p", ["p-vault-auth", "p-vault-auth-bao"])
+}
+
+_readObj = lambda ready: str, synced: str -> {str:} {
+    {Resource.status.conditions = [{type = "Ready", status = ready}, {type = "Synced", status = synced}]}
+}
+
+_authWith = lambda secret: str -> {str:} {
+    {Resource.spec.k8sAuths = [{name = "certmanager", backendConfig.secretName = secret}, {name = "extra"}]}
+}
+
+_oldObj = {Resource.spec.forProvider.manifest.kind = "Secret"}
+
+test_reviewer_new_cluster_waits_for_the_secret = lambda {
+    assert _plan({}) == {available = False, secret = "p-reviewer-conn", keepOld = False}
+    # Ready is set before the connection details are read.
+    assert not _plan({"p-reviewer-read" = _readObj("True", "False")}).available
+    assert _plan({"p-reviewer-read" = _readObj("True", "True")}) == {available = True, secret = "p-reviewer-conn", keepOld = False}
+}
+
+test_reviewer_upgrade_never_drops_the_reviewer = lambda {
+    # New Object not there yet: the mount keeps the old Secret.
+    assert _plan({"p-reviewer-secret" = _oldObj, "p-vault-auth" = _authWith("p-reviewer")}) == {available = True, secret = "p-reviewer", keepOld = True}
+    # Written: switch, but the old Secret stays while anyone still names it.
+    _written = {"p-reviewer-secret" = _oldObj, "p-reviewer-read" = _readObj("True", "True")}
+    assert _plan(_written | {"p-vault-auth" = _authWith("p-reviewer")}) == {available = True, secret = "p-reviewer-conn", keepOld = True}
+    assert _plan(_written | {"p-vault-auth" = _authWith("p-reviewer-conn"), "p-vault-auth-bao" = _authWith("p-reviewer")}).keepOld
+    # Nobody does: gone.
+    assert _plan(_written | {"p-vault-auth" = _authWith("p-reviewer-conn")}) == {available = True, secret = "p-reviewer-conn", keepOld = False}
+}
+
+test_reviewer_stays_when_a_later_read_fails = lambda {
+    _ocds = {"p-reviewer-read" = _readObj("True", "False"), "p-vault-auth" = _authWith("p-reviewer-conn")}
+    assert _plan(_ocds) == {available = True, secret = "p-reviewer-conn", keepOld = False}
+}
