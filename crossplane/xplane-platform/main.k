@@ -292,24 +292,24 @@ _viCmWebhookName = _viSpec?.certManagerWebhookName or "cert-manager-webhook"
 
 # --- Reviewer JWT provisioning (auto) ---
 # Vault's k8s-auth mount needs a token_reviewer_jwt from the TARGET (an
-# auth-delegator SA), which the VaultK8sAuth Workspace reads from a secret on
-# the MGMT cluster. autoReviewer provisions the whole chain: an auth-delegator
-# SA + long-lived token Secret on the target, an Observe of that Secret, and a
-# copy of its ca.crt+token into a mgmt Secret. An explicit reviewerSecret skips
-# it. Verified: provider-kubernetes Observe exposes a Secret's data, so the copy
-# needs no external step.
-_viReviewerObserveKey = "{}-reviewer-observe".format(_name)
-_viReviewerMgmtSecret = "{}-reviewer".format(_name)
+# auth-delegator SA), which the VaultK8sAuth reads from a secret on the MGMT
+# cluster. autoReviewer provisions the whole chain: an auth-delegator SA +
+# long-lived token Secret on the target, and an Object that reads ca.crt + token
+# into its connection Secret on the mgmt cluster. An explicit reviewerSecret
+# skips it. The token never passes through this module, so provider-kubernetes
+# may run with --sanitize-secrets.
+_viReviewerReadKey = "{}-reviewer-read".format(_name)
+_viReviewerMgmtSecret = "{}-reviewer-conn".format(_name)
 _viAutoReviewer = _viSpec.autoReviewer if "autoReviewer" in _viSpec else (not _viSpec?.reviewerSecret)
 
-# Observed reviewer ca.crt + token from the target Secret (empty until observed).
-_viRevData = (_ocds[_viReviewerObserveKey].Resource?.status?.atProvider?.manifest?.data or {}) if _viReviewerObserveKey in _ocds else {}
-_viRevToken = _viRevData?.token or ""
-_viRevCa = _viRevData["ca.crt"] if "ca.crt" in _viRevData else ""
+# Up to 0.27.0: an Object that carried the token in its spec. Only kept while a
+# running cluster moves off its Secret.
+_viReviewerOldKey = "{}-reviewer-secret".format(_name)
+_viReviewer = l.reviewerPlan(_ocds, _viReviewerReadKey, _viReviewerMgmtSecret, _viReviewerOldKey, "{}-reviewer".format(_name), [_vaultAuthKey] + [l.foreignVaultAuthKey(_name, pc) for pc, _ in l.foreignAuths(_spec)])
 
-# The reviewer secret the Workspace reads, and whether it is available yet.
-_viEffReviewerSecret = _viReviewerMgmtSecret if _viAutoReviewer else (_viSpec?.reviewerSecret or "")
-_viReviewerAvailable = (_viRevToken != "") if _viAutoReviewer else (_viSpec?.reviewerSecret != None)
+# The reviewer secret the VaultK8sAuth reads, and whether it is available yet.
+_viEffReviewerSecret = _viReviewer.secret if _viAutoReviewer else (_viSpec?.reviewerSecret or "")
+_viReviewerAvailable = _viReviewer.available if _viAutoReviewer else (_viSpec?.reviewerSecret != None)
 
 # Which VaultK8sAuth drives Vault. `opentofu` (default) is bootstrap/vault-auth:
 # one OpenTofu Workspace per auth, whose tfstate is a Secret on the management
@@ -562,39 +562,45 @@ _viRevTokenObj = {
         providerConfigRef = {name = _viTargetRef, kind = "ClusterProviderConfig"}
     }
 }
-_viRevObserveObj = {
+
+# Observes the ServiceAccount, not the Secret: what an Object observes stands in
+# its status. An Object that manages its target surfaces no connection details,
+# hence one of its own.
+_viRevReadObj = {
     apiVersion = "kubernetes.m.crossplane.io/v1alpha1"
     kind = "Object"
-    metadata = {name = _viReviewerObserveKey, namespace = _namespace, annotations = {"krm.kcl.dev/composition-resource-name" = _viReviewerObserveKey}}
+    metadata = {name = _viReviewerReadKey, namespace = _namespace, annotations = {"krm.kcl.dev/composition-resource-name" = _viReviewerReadKey}}
     spec = {
         managementPolicies = ["Observe"]
         forProvider.manifest = {
             apiVersion = "v1"
-            kind = "Secret"
-            metadata = {name = "vault-auth-reviewer-token", namespace = "kube-system"}
+            kind = "ServiceAccount"
+            metadata = {name = "vault-auth-reviewer", namespace = "kube-system"}
         }
+        writeConnectionSecretToRef.name = _viReviewerMgmtSecret
+        connectionDetails = [{
+            apiVersion = "v1"
+            kind = "Secret"
+            name = "vault-auth-reviewer-token"
+            namespace = "kube-system"
+            fieldPath = d.path
+            toConnectionSecretKey = d.key
+        } for d in [{path = "data.token", key = "token"}, {path = "data[ca.crt]", key = "ca.crt"}]]
         providerConfigRef = {name = _viTargetRef, kind = "ClusterProviderConfig"}
     }
 }
 
-# Copy the observed ca.crt + token into a mgmt Secret the Workspace reads. Only
-# emitted once the token is observed (base64 values pass straight through).
-_viRevMgmtObj = {
+# Unchanged from what the cluster has, until l.reviewerPlan lets it go.
+_viRevOldObj = {
     apiVersion = "kubernetes.m.crossplane.io/v1alpha1"
     kind = "Object"
-    metadata = {name = "{}-reviewer-secret".format(_name), namespace = _namespace, annotations = {"krm.kcl.dev/composition-resource-name" = "{}-reviewer-secret".format(_name)}}
+    metadata = {name = _viReviewerOldKey, namespace = _namespace, annotations = {"krm.kcl.dev/composition-resource-name" = _viReviewerOldKey}}
     spec = {
-        forProvider.manifest = {
-            apiVersion = "v1"
-            kind = "Secret"
-            metadata = {name = _viReviewerMgmtSecret, namespace = _namespace}
-            type = "Opaque"
-            data = {"ca.crt" = _viRevCa, token = _viRevToken}
-        }
+        forProvider.manifest = _ocds[_viReviewerOldKey].Resource.spec.forProvider.manifest if _viReviewerOldKey in _ocds else {}
         providerConfigRef = {name = "in-cluster", kind = "ClusterProviderConfig"}
     }
 }
-_viReviewerObjects = ([_viRevSAObj, _viRevCRBObj, _viRevTokenObj, _viRevObserveObj] if _viAutoReviewer else []) + ([_viRevMgmtObj] if (_viAutoReviewer and _viRevToken != "") else [])
+_viReviewerObjects = ([_viRevSAObj, _viRevCRBObj, _viRevTokenObj, _viRevReadObj] + ([_viRevOldObj] if _viReviewer.keepOld else [])) if _viAutoReviewer else []
 
 # --- Wildcard certificate for the cluster domain (opt-in) ---
 # The last hand-made object of the Gateway path: cert-manager issues

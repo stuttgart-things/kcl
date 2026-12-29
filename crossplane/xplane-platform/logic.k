@@ -266,6 +266,46 @@ certManagerReady = lambda ocds: {str:}, key: str -> bool {
     len([s for s in _subsets if len(s?.addresses or []) > 0]) > 0
 }
 
+_hasCondition = lambda ocds: {str:}, key: str, t: str -> bool {
+    _conds = (ocds[key].Resource?.status?.conditions or []) if key in ocds else []
+    len([c for c in _conds if c?.type == t and c?.status == "True"]) > 0
+}
+
+_reviewerSecretsInUse = lambda ocds: {str:}, authKeys: [str] -> [str] {
+    _auths = [ocds[k].Resource?.spec?.k8sAuths or [] for k in authKeys if k in ocds]
+    [a.backendConfig.secretName for auths in _auths for a in auths if a?.backendConfig?.secretName]
+}
+
+reviewerPlan = lambda {
+    ocds: {str:},
+    readKey: str,
+    secret: str,
+    oldKey: str,
+    oldSecret: str,
+    authKeys: [str],
+} -> {str:} {
+    """Which reviewer Secret the VaultK8sAuths read, and what stays meanwhile.
+
+    `readKey` is the Object that writes `secret` as its connection Secret.
+    `oldKey` is the Object up to 0.27.0, which carried the token in its spec.
+
+    Ready alone does not prove that `secret` exists: provider-kubernetes sets it
+    before it reads the connection details. A failed read clears Synced.
+
+    One-way once a VaultK8sAuth reads `secret`: a failed read must not take the
+    reviewer off a mount that works. The old Object stays until no VaultK8sAuth
+    names its Secret any more.
+    """
+    _inUse = _reviewerSecretsInUse(ocds, authKeys)
+    _written = secret in _inUse or (_hasCondition(ocds, readKey, "Ready") and _hasCondition(ocds, readKey, "Synced"))
+    _old = oldKey in ocds
+    {
+        available = _written or _old
+        secret = secret if _written or not _old else oldSecret
+        keepOld = _old and (not _written or oldSecret in _inUse)
+    }
+}
+
 gateOpen = lambda ready: bool, exists: bool -> bool {
     """Should a gated child be emitted?
 
