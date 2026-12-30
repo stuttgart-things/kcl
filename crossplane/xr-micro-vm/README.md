@@ -13,7 +13,7 @@ ClaimTemplate: [`templates/micro-vm.yaml`](templates/micro-vm.yaml),
 | Parameter | Default | |
 |---|---|---|
 | `name` | required | 3-40 characters `a-z 0-9 -` |
-| `size` | `S` | `S` or `M`; on `kata-labul` only `S`, for admins as well (its disk is too small for M) |
+| `size` | `S` | `S` or `M`. Needs micro-vm >= v0.3.1, which reserves the disk on the node |
 | `allowed_hosts` | none | more host names to reach over HTTPS, separated by commas. The only parameter an order may change later |
 | `owner` | the orderer | the one user who may log in. A team is refused |
 | `cluster` | `kata-labul` | hidden: where it runs |
