@@ -1,0 +1,145 @@
+---
+# One virtual key of the lab's LiteLLM: the LLMKey XR of
+# crossplane-configurations llm/llm-key.
+apiVersion: resources.stuttgart-things.com/v1alpha1
+kind: ClaimTemplate
+metadata:
+  name: llm-key
+  title: LLM Key
+  description: A key for the lab's LLM gateway (LiteLLM), with its own budget, for one app or one Docker Sandbox. You read it in Vault. Requests leave the lab (OpenRouter), so never send confidential data.
+  tags:
+    - llm
+    - litellm
+    - crossplane
+spec:
+  type: xr-llm-key
+  source: oci://ghcr.io/stuttgart-things/xr-llm-key
+  tag: 0.1.0
+  xr:
+    apiVersion: llm.stuttgart-things.com/v1alpha1
+    kind: LLMKey
+  # Markdown, Go text/template over .order .params .xr .live .cluster. Where the
+  # key is, never what it is. VaultPath, BaseURL, Models and Budget are
+  # infoFields of machinery's watch set (flux cicd/machinery).
+  usage: |
+    {{- $i := .live.info }}
+    {{- $path := or $i.VaultPath "<shown once the order is Ready>" }}
+    {{- $url := or $i.BaseURL "<gateway>/v1" }}
+    {{- $vault := "" }}{{ with .cluster.values }}{{ $vault = index . "vault.addr" }}{{ end -}}
+    LLM key **`{{ .xr.name }}`** ({{ or .params.type "app" }}).
+
+    **Do not send confidential data.** Requests go to OpenRouter, outside the
+    lab. The gateway masks known patterns only, such as API keys, not a password
+    in a sentence.
+
+    | | |
+    |---|---|
+    | API | `{{ $url }}` (OpenAI-compatible) |
+    {{- with $i.Models }}
+    | Models | `{{ . }}` |
+    {{- end }}
+    {{- with $i.Budget }}
+    | Budget | {{ . }} US dollars in 30 days, then the key pauses until the period ends |
+    {{- end }}
+
+    **Get the key.** Entry `{{ $path }}` in
+    {{ if $vault }}[Vault]({{ $vault }}){{ else }}Vault{{ end }}: log in with method **OIDC**, role `developer`.
+    {{- if eq (printf "%v" .order.ownerKind) "group" }} Every member of team `{{ .order.ownerName }}` may read it.{{ end }}
+    It holds `OPENAI_API_KEY`, `OPENAI_BASE_URL` and `MODELS`.
+
+    ```bash
+    {{ with $vault }}export VAULT_ADDR={{ . }}
+    {{ end }}vault login -method=oidc role=developer
+    vault kv get -field=OPENAI_API_KEY {{ $path }}
+    ```
+
+    Never put it into Git, chats or tickets.
+
+    **Lost or leaked?** Order a new one. The old key stops working at once, and
+    the new one is in the same Vault entry:
+
+    ```bash
+    claims orders change {{ or .order.id "<order>" }} -p rotation=<another number>
+    ```
+
+    **Teardown** deletes the key in the gateway and in Vault.
+  platformUsage: |
+    {{- $i := .live.info -}}
+    LLMKey `{{ .xr.namespace }}/{{ .xr.name }}` on `{{ .cluster.name }}`, in LiteLLM `{{ or $i.KeyAlias "?" }}`.
+    {{- with $i.Message }} Message: {{ . }}{{ end }}
+
+    ```bash
+    # {{ .cluster.name }}
+    kubectl -n {{ .xr.namespace }} get llmkey {{ .xr.name }}
+    kubectl -n {{ .xr.namespace }} get requests.http.m.crossplane.io,vaultsecretsets -l crossplane.io/composite={{ .xr.name }}
+    ```
+
+    **Budget.** All ordered keys share the budget of the LiteLLM user
+    `llm-key-orders`. Once it is spent, all of them get HTTP 422.
+  # Who may order at all; admins may anyway. What a role may pick is narrowed
+  # in the deploying claim-machinery-api's profile file.
+  orderRoles:
+    - backstage-platform
+    - backstage-developer
+    - order-llm-key
+  parameters:
+    - name: name
+      title: Key Name
+      type: string
+      required: true
+      pattern: "^[a-z][a-z0-9-]{1,38}[a-z0-9]$"
+      minLength: 3
+      maxLength: 40
+      description: "Name of the app or the sandbox, 3-40 characters, a-z 0-9 -. Cannot be changed later."
+
+    # What each type gets: TYPES in render/render.k.
+    - name: type
+      title: What For
+      type: string
+      default: app
+      enum:
+        - app
+        - sandbox
+      description: "app: chat-quality and embed-default, 5 US dollars in 30 days. sandbox: one Docker Sandbox, chat-quality and chat-default, 2 US dollars in 30 days. Order one key per app and per sandbox."
+
+    - name: rotation
+      title: Rotation
+      type: integer
+      default: 0
+      changeable: true
+      description: "Leave it at 0. Changed later to any other number, the key is replaced: the old one stops working at once."
+
+    # ---- who and where
+    - name: owner
+      title: Ordered For
+      type: string
+      default: ""
+      description: "Backstage entity ref of the owner, who may read the key; empty = the orderer"
+      identity: owner
+
+    - name: requested_by
+      title: Requested By
+      type: string
+      default: ""
+      hidden: true
+      description: "the authenticated orderer (stamped by the API)"
+      identity: user
+
+    # Set by the order service.
+    - name: order_id
+      title: Order ID
+      type: string
+      default: ""
+      hidden: true
+
+    - name: management_cluster
+      title: Management Cluster
+      type: string
+      default: ""
+      hidden: true
+
+    - name: source_path
+      title: Source Path
+      type: string
+      default: ""
+      hidden: true
