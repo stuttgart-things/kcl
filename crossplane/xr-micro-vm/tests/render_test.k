@@ -94,10 +94,9 @@ test_template_matches_module = lambda {
     assert 'version = "${_tmpl.spec.tag}"' in _mod
 }
 
-# M needs more disk than kata-labul has. The template says so, so that it
-# holds for admins as well; another cluster keeps both sizes.
-test_size_on_kata_labul = lambda {
-    assert _param("size").enumWhen == {cluster = {"kata-labul" = ["S"]}}
+# Both sizes on every cluster, S unless asked for.
+test_sizes_offered = lambda {
+    assert not _param("size")?.enumWhen
     assert _param("cluster").default == "kata-labul"
     assert _param("size").default == "S"
 }
