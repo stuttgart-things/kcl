@@ -265,9 +265,10 @@ test_opentofu_trusts_the_cluster_trust_bundle = lambda {
 
 # Only where a provider's own process needs it. provider-kubeconfig gets its CA
 # from the provider-kubeconfig-vault chart through runtimeConfig instead.
-test_only_opentofu_gets_a_trust_bundle = lambda {
+# provider-http calls the lab's LLM gateway (llm-key, stuttgart-things#5935).
+test_only_providers_that_call_the_lab_get_a_trust_bundle = lambda {
     _with = sorted([p.name for p in c.get("machinery").packages if p?.trustBundle])
-    assert _with == ["upbound-provider-opentofu"], "unexpected trustBundle: ${_with}"
+    assert _with == ["crossplane-contrib-provider-http", "upbound-provider-opentofu"], "unexpected trustBundle: ${_with}"
 }
 
 # Each provider gets one in-cluster ProviderConfig, and they carry no
@@ -351,6 +352,7 @@ test_machinery_carries_the_unpulled_configurations = lambda {
     assert all_true([n in _names for n in ["stuttgart-things-crossplane-configurations-postgres-cluster", "stuttgart-things-crossplane-configurations-postgres-db"]]), "postgres-Pakete fehlen — nichts zieht sie transitiv nach"
     assert "stuttgart-things-crossplane-configurations-micro-vm" in _names, "micro-vm fehlt — nichts zieht es transitiv nach"
     assert "stuttgart-things-crossplane-configurations-micro-vm-host" in _names, "micro-vm-host fehlt — nichts zieht es transitiv nach"
+    assert "stuttgart-things-crossplane-configurations-llm-key" in _names, "llm-key fehlt — nichts zieht es transitiv nach"
 
     # Und sie sind wirklich unpulled: tauchte einer der beiden in irgendeinem
     # `pulls` auf, waere dieser Test ab morgen aus dem falschen Grund gruen.
