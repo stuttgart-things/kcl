@@ -15,7 +15,7 @@ metadata:
 spec:
   type: xr-micro-vm
   source: oci://ghcr.io/stuttgart-things/xr-micro-vm
-  tag: 0.1.0
+  tag: 0.1.1
   xr:
     apiVersion: resources.stuttgart-things.com/v1alpha1
     kind: MicroVM
@@ -87,6 +87,11 @@ spec:
       enum:
         - S
         - M
+      # M may fill 40 Gi, more than kata-labul has to spare. Here and not only
+      # in the lab's profile: a profile does not apply to admins, this does.
+      enumWhen:
+        cluster:
+          kata-labul: [S]
       description: "S: 2 CPU, 4 Gi memory, 20 Gi disk. M: 4 CPU, 8 Gi memory, 40 Gi disk. Cannot be changed later."
 
     - name: allowed_hosts
