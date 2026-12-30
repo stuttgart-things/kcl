@@ -105,6 +105,9 @@ import ..schema as s
 # 0.58.0 (2026-12-29, crossplane-configurations#616/#623/#625): micro-vm-host v0.1.1
 # added, micro-vm v0.3.0 (providerConfigName in the EnvironmentConfig, unchanged
 # without it). No new dependsOn floor.
+# 0.59.0 (2026-12-30, crossplane-configurations#616/#627): micro-vm v0.3.1, each
+# micro-VM reserves its disk on the node. Running ones restart and lose their
+# files. No new dependsOn.
 machinery: s.Profile = {
     crossplaneVersion = "2.4.2"
     packages = [
@@ -916,7 +919,7 @@ machinery: s.Profile = {
         s.Package {
             kind = "Configuration"
             name = "stuttgart-things-crossplane-configurations-micro-vm"
-            package = "ghcr.io/stuttgart-things/crossplane-configurations/micro-vm:v0.3.0"
+            package = "ghcr.io/stuttgart-things/crossplane-configurations/micro-vm:v0.3.1"
         }
         # micro-vm-host (crossplane-configurations#623/#625): prepares a target cluster
         # for micro-vm (Kata, narrow access, checks). Nothing pulls it, its
