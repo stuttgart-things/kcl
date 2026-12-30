@@ -108,6 +108,9 @@ import ..schema as s
 # 0.59.0 (2026-12-30, crossplane-configurations#616/#627): micro-vm v0.3.1, each
 # micro-VM reserves its disk on the node. Running ones restart and lose their
 # files. No new dependsOn.
+# 0.60.0 (2026-12-30, stuttgart-things#5935): llm-key v0.1.0 and the provider it
+# needs, provider-http v1.0.16, added. New provider, inert without a
+# ClusterProviderConfig.
 machinery: s.Profile = {
     crossplaneVersion = "2.4.2"
     packages = [
@@ -253,6 +256,22 @@ machinery: s.Profile = {
             # decide (flux#506).
             package = "xpkg.upbound.io/upbound/provider-vault:v4.0.4"
             providerCrd = "clusterproviderconfigs.vault.m.upbound.io"
+        }
+        s.Package {
+            kind = "Provider"
+            name = "crossplane-contrib-provider-http"
+            # llm-key pulls it (>=v1.0.16,<v2.0.0): it registers keys in LiteLLM.
+            # Inert without an http.m.crossplane.io ClusterProviderConfig, whose
+            # credential is fleet state.
+            package = "xpkg.crossplane.io/crossplane-contrib/provider-http:v1.0.16"
+            providerCrd = "clusterproviderconfigs.http.m.crossplane.io"
+            # On by default. A key could then be registered with the value its
+            # Secret had before a rotation.
+            env = {
+                ENABLE_SECRET_CACHE = "false"
+            }
+            # The LLM gateway sits behind the lab's Vault PKI wildcard.
+            trustBundle = s.TrustBundle {}
         }
         s.Package {
             kind = "Provider"
@@ -931,6 +950,16 @@ machinery: s.Profile = {
             kind = "Configuration"
             name = "stuttgart-things-crossplane-configurations-micro-vm-host"
             package = "ghcr.io/stuttgart-things/crossplane-configurations/micro-vm-host:v0.1.1"
+        }
+        # llm-key (stuttgart-things#5935): one LiteLLM key with a budget. Nothing
+        # pulls it. Its dependsOn is met by provider-http and the functions above,
+        # and vault-secrets >=v0.4.0 through cluster. Inert without an XR. Facts of
+        # the environment, not here: the ClusterProviderConfig `litellm` and the
+        # Vault mount `llm-keys`.
+        s.Package {
+            kind = "Configuration"
+            name = "stuttgart-things-crossplane-configurations-llm-key"
+            package = "ghcr.io/stuttgart-things/crossplane-configurations/llm-key:v0.1.0"
         }
         # capability und argocd-cluster: NICHTS zieht die beiden ueber dependsOn,
         # sie existieren also nur dort, wo jemand sie installiert. Auf u26-kind3
