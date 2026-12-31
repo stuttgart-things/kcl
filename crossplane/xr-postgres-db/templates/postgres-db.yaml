@@ -14,7 +14,7 @@ metadata:
 spec:
   type: xr-postgres-db
   source: oci://ghcr.io/stuttgart-things/xr-postgres-db
-  tag: 0.1.0
+  tag: 0.1.1
   xr:
     apiVersion: database.stuttgart-things.com/v1alpha1
     kind: PostgresDB
@@ -144,7 +144,7 @@ spec:
       enum:
         - Orphan
         - Delete
-      description: "Orphan (default): database and password stay, only the same owner gets them back. Delete: the database is dropped with all its data."
+      description: "Delete: the database is dropped with all its data and the name is free again. Orphan: database and password stay, only the same owner gets them back. The same applies to a teardown after the order expires."
 
     # ---- who and where
     - name: owner
