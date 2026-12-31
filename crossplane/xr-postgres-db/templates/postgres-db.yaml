@@ -14,7 +14,7 @@ metadata:
 spec:
   type: xr-postgres-db
   source: oci://ghcr.io/stuttgart-things/xr-postgres-db
-  tag: 0.1.1
+  tag: 0.2.0
   xr:
     apiVersion: database.stuttgart-things.com/v1alpha1
     kind: PostgresDB
@@ -39,7 +39,7 @@ spec:
     | Connections | at most `{{ or .params.connection_limit "20" }}` |
 
     **Password for the app.** Secret `{{ $secret }}` in namespace `{{ $ns }}`, with
-    `username`, `password`, `database`, `host`, `port` and `uri`:
+    `username`, `password`, `database`, `host`, `port` and `uri`{{ if $i.ServerCAConfigMap }} (and `uri_verify_full`, see below){{ end }}:
 
     ```yaml
     env:
@@ -57,8 +57,27 @@ spec:
     psql "host={{ $host }} port=5432 dbname={{ $db }} user={{ $db }} sslmode=verify-full sslrootcert=ca.crt"
     ```
 
+    {{ if $i.ServerCAConfigMap -}}
+    `ca.crt` comes from ConfigMap `{{ $i.ServerCAConfigMap }}`, which is in every namespace:
+
+    ```bash
+    kubectl -n {{ $ns }} get configmap {{ $i.ServerCAConfigMap }} -o json | jq -r '.data["{{ $i.ServerCAKey }}"]' > ca.crt
+    ```
+
+    From your own machine, with access to the cluster: forward the port and add
+    `hostaddr=127.0.0.1` to the `psql` command. `host` stays, it is what the
+    certificate is checked against.
+
+    ```bash
+    kubectl -n postgres-{{ or .params.cluster "shared" }} port-forward service/{{ or .params.cluster "shared" }}-rw 5432
+    ```
+
+    **App with a verified server.** Use the key `uri_verify_full`, mount the
+    ConfigMap and set `PGSSLROOTCERT` to the path of `{{ $i.ServerCAKey }}`.
+    {{- else -}}
     `ca.crt` is the CA certificate of the Postgres cluster; the platform team
-    hands it out. Connections without TLS are refused.
+    hands it out.
+    {{- end }} Connections without TLS are refused.
 
     **Backup.** The whole cluster is backed up every day{{ with $i.Retention }} and kept for {{ . }}{{ end }}. To get
     data back, ask the platform team.
@@ -82,8 +101,10 @@ spec:
     # {{ or $i.Cluster "target cluster" }}
     kubectl -n postgres-{{ $pg }} get database,databaserole {{ $pg }}-{{ .params.name }}
     kubectl -n postgres-{{ $pg }} get backup,scheduledbackup
+    {{- if not $i.ServerCAConfigMap }}
     # CA for sslmode=verify-full (ca.crt only, never ca.key)
     kubectl -n postgres-{{ $pg }} get secret {{ $pg }}-ca -o jsonpath='{.data.ca\.crt}' | base64 -d
+    {{- end }}
     ```
 
     **Backup.** Barman, whole instance and WAL, target in ObjectStore
