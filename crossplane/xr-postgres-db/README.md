@@ -16,7 +16,7 @@ ClaimTemplate: [`templates/postgres-db.yaml`](templates/postgres-db.yaml),
 | `cluster` | `shared` | shared Postgres cluster, see below |
 | `app_namespace` | `postgres-<name>` | where the app finds its credentials, as `postgres-<name>`; created if missing. Namespaces of the cluster itself are refused |
 | `connection_limit` | `20` | 5, 10, 20 or 50. The only parameter an order may change later |
-| `deletion_policy` | `Orphan` | what a teardown does: `Orphan` keeps database and password for the same owner, `Delete` drops both |
+| `deletion_policy` | `Orphan` | what a teardown does: `Orphan` keeps database and password for the same owner, `Delete` drops both. A lab profile may preselect `Delete` (LabUL does, for everyone but admins) |
 | `owner` | the orderer | who may read the password, and who gets a left-behind name back |
 
 `requested_by`, `order_id`, `management_cluster` and `source_path` are set by the
