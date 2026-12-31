@@ -14,7 +14,7 @@ metadata:
 spec:
   type: xr-llm-key
   source: oci://ghcr.io/stuttgart-things/xr-llm-key
-  tag: 0.1.0
+  tag: 0.1.1
   xr:
     apiVersion: llm.stuttgart-things.com/v1alpha1
     kind: LLMKey
@@ -62,6 +62,15 @@ spec:
     claims orders change {{ or .order.id "<order>" }} -p rotation=<another number>
     ```
 
+    **Expiry.** If the order has an expiry date, you get a warning before it.
+    Extend the order to keep the key:
+
+    ```bash
+    claims orders extend {{ or .order.id "<order>" }}
+    ```
+
+    Otherwise its teardown is requested, and the key works until that is approved.
+
     **Teardown** deletes the key in the gateway and in Vault.
   platformUsage: |
     {{- $i := .live.info -}}
@@ -100,7 +109,7 @@ spec:
       enum:
         - app
         - sandbox
-      description: "app: chat-quality and embed-default, 5 US dollars in 30 days. sandbox: one Docker Sandbox, chat-quality and chat-default, 2 US dollars in 30 days. Order one key per app and per sandbox."
+      description: "app: chat-quality and embed-default, 5 US dollars in 30 days. sandbox: one Docker Sandbox, chat-quality and chat-default, 2 US dollars in 30 days. Order one key per app and per sandbox. A sandbox key can have an expiry date, see the order."
 
     - name: rotation
       title: Rotation

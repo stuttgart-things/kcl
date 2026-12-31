@@ -31,6 +31,12 @@ The orderer picks a type, the platform sets what it gets: `TYPES` in
 
 A new value here applies to new orders. A running order keeps what its file says.
 
+## Lifetime
+
+How long a key lives is not set here but by the management cluster:
+`spec.lifetime` in machinery-order-service, by `type`
+(stuttgart-things/stuttgart-things#6003).
+
 ## Changing an order
 
 The change pull request is checked by `hack/claim-change.py` in
