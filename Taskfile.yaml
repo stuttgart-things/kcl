@@ -14,7 +14,7 @@ tasks:
         export --path {{ .EXPORT_PATH }}
     vars:
       MODULE: github.com/stuttgart-things/blueprints/repository-linting
-      VERSION: v1.15.0
+      VERSION: v4.0.0
       FUNCTION: validate-multiple-technologies
       CODE_DIR: "./"
       EXPORT_PATH: /tmp/kcl-repo-findings.txt
@@ -147,8 +147,8 @@ tasks:
         dagger call -m {{ .MODULE }}@{{ .VERSION }} {{ .FUNCTION }} \
         --src "${MODULE_DIR}" \
         --module-name "${MODULE_NAME}" \
-        --user env:GITHUB_USER \
-        --password env:GITHUB_TOKEN \
+        --user env://GITHUB_USER \
+        --password env://GITHUB_TOKEN \
         --address "oci://${IMAGE%/*}" \
         --progress plain
 
@@ -156,7 +156,7 @@ tasks:
         echo "✅ Push complete!"
     vars:
       MODULE: github.com/stuttgart-things/dagger/kcl
-      VERSION: v0.92.1
+      VERSION: v1.0.0
       FUNCTION: push-module
       MODULE_DIR: '{{ .MODULE_DIR }}'
       NEW_VERSION: '{{ .NEW_VERSION }}'
@@ -192,7 +192,7 @@ tasks:
 
         # Run dagger command with the provided CRD source
 
-        dagger call -m github.com/stuttgart-things/dagger/kcl@v0.36.0 convert-crd \
+        dagger call -m github.com/stuttgart-things/dagger/kcl@v1.0.0 convert-crd \
           --crd-source "$CRD_SOURCE" \
           --progress plain \
           export --path={{ .EXPORT_ROOT }}/${MODULE_NAME}

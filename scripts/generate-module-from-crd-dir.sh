@@ -25,7 +25,7 @@ CRD_URLS=("$@")
 
 REPO_ROOT="$(git rev-parse --show-toplevel)"
 MODULE_DIR="${REPO_ROOT}/models/${MODULE_NAME}"
-DAGGER_MOD="github.com/stuttgart-things/dagger/kcl@v0.36.0"
+DAGGER_MOD="github.com/stuttgart-things/dagger/kcl@v1.0.0"
 
 mkdir -p "${MODULE_DIR}"
 
