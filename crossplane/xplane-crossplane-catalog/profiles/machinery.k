@@ -111,6 +111,10 @@ import ..schema as s
 # 0.60.0 (2026-12-30, stuttgart-things#5935): llm-key v0.1.0 and the provider it
 # needs, provider-http v1.0.16, added. New provider, inert without a
 # ClusterProviderConfig.
+# 0.61.0 (2027-01-01, crossplane-configurations#613/#634): postgres-cluster and
+# postgres-db v0.3.0, a cluster can take its server certificate from an issuer of
+# the target cluster (serverCertificate.issuerRef), and its databases then say
+# where the CA for verify-full is. Opt-in, unchanged without it. No new dependsOn.
 machinery: s.Profile = {
     crossplaneVersion = "2.4.2"
     packages = [
@@ -923,12 +927,12 @@ machinery: s.Profile = {
         s.Package {
             kind = "Configuration"
             name = "stuttgart-things-crossplane-configurations-postgres-cluster"
-            package = "ghcr.io/stuttgart-things/crossplane-configurations/postgres-cluster:v0.2.0"
+            package = "ghcr.io/stuttgart-things/crossplane-configurations/postgres-cluster:v0.3.0"
         }
         s.Package {
             kind = "Configuration"
             name = "stuttgart-things-crossplane-configurations-postgres-db"
-            package = "ghcr.io/stuttgart-things/crossplane-configurations/postgres-db:v0.2.0"
+            package = "ghcr.io/stuttgart-things/crossplane-configurations/postgres-db:v0.3.0"
         }
         # micro-vm (crossplane-configurations#616): a throwaway micro-VM with
         # VS Code on a target cluster. Nothing pulls it. Its dependsOn is met by
