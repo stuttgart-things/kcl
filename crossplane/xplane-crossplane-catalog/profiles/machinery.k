@@ -118,6 +118,8 @@ import ..schema as s
 # 0.62.0 (2027-01-01, crossplane-configurations#635/#636): postgres-db v0.3.1,
 # a name ordered again after an Orphan teardown keeps its password. Running
 # databases only get a uid in their claim ConfigMap. No new dependsOn.
+# 0.63.0 (2027-01-01, crossplane-configurations#616/#637): kata-node v0.1.0 added,
+# one more node for the micro-VMs of a cluster. Inert without an XR.
 machinery: s.Profile = {
     crossplaneVersion = "2.4.2"
     packages = [
@@ -957,6 +959,15 @@ machinery: s.Profile = {
             kind = "Configuration"
             name = "stuttgart-things-crossplane-configurations-micro-vm-host"
             package = "ghcr.io/stuttgart-things/crossplane-configurations/micro-vm-host:v0.1.1"
+        }
+        # kata-node (crossplane-configurations#637): one more worker with Kata for a
+        # running RKE2 cluster. Nothing pulls it. Its dependsOn is met by proxmoxvm
+        # (>= v0.22.0), ansible-run (>= v0.3.3) and the functions above. Inert
+        # without an XR.
+        s.Package {
+            kind = "Configuration"
+            name = "stuttgart-things-crossplane-configurations-kata-node"
+            package = "ghcr.io/stuttgart-things/crossplane-configurations/kata-node:v0.1.0"
         }
         # llm-key (stuttgart-things#5935): one LiteLLM key with a budget. Nothing
         # pulls it. Its dependsOn is met by provider-http and the functions above,

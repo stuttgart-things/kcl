@@ -352,6 +352,7 @@ test_machinery_carries_the_unpulled_configurations = lambda {
     assert all_true([n in _names for n in ["stuttgart-things-crossplane-configurations-postgres-cluster", "stuttgart-things-crossplane-configurations-postgres-db"]]), "postgres-Pakete fehlen — nichts zieht sie transitiv nach"
     assert "stuttgart-things-crossplane-configurations-micro-vm" in _names, "micro-vm fehlt — nichts zieht es transitiv nach"
     assert "stuttgart-things-crossplane-configurations-micro-vm-host" in _names, "micro-vm-host fehlt — nichts zieht es transitiv nach"
+    assert "stuttgart-things-crossplane-configurations-kata-node" in _names, "kata-node fehlt — nichts zieht es transitiv nach"
     assert "stuttgart-things-crossplane-configurations-llm-key" in _names, "llm-key fehlt — nichts zieht es transitiv nach"
 
     # Und sie sind wirklich unpulled: tauchte einer der beiden in irgendeinem
