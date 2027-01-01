@@ -32,9 +32,9 @@ CLUSTERS: {str:{str:}} = {
             # running micro-VMs. shutdown-step1: LabUL's staged shutdown.
             tags = ["plb_ignore", "shutdown-step1"]
         }
-        # First release with rke2_join_worker. The fleet's ansible-run default is
+        # First release whose rke2_join_worker completes (ansible#1563). The fleet's ansible-run default is
         # older.
-        joinCollections = ["https://github.com/stuttgart-things/ansible/releases/download/sthings-rke-27.101.1634/sthings-rke-27.101.1634.tar.gz"]
+        joinCollections = ["https://github.com/stuttgart-things/ansible/releases/download/sthings-rke-27.101.1636/sthings-rke-27.101.1636.tar.gz"]
     }
 }
 
