@@ -115,6 +115,9 @@ import ..schema as s
 # postgres-db v0.3.0, a cluster can take its server certificate from an issuer of
 # the target cluster (serverCertificate.issuerRef), and its databases then say
 # where the CA for verify-full is. Opt-in, unchanged without it. No new dependsOn.
+# 0.62.0 (2027-01-01, crossplane-configurations#635/#636): postgres-db v0.3.1,
+# a name ordered again after an Orphan teardown keeps its password. Running
+# databases only get a uid in their claim ConfigMap. No new dependsOn.
 machinery: s.Profile = {
     crossplaneVersion = "2.4.2"
     packages = [
@@ -932,7 +935,7 @@ machinery: s.Profile = {
         s.Package {
             kind = "Configuration"
             name = "stuttgart-things-crossplane-configurations-postgres-db"
-            package = "ghcr.io/stuttgart-things/crossplane-configurations/postgres-db:v0.3.0"
+            package = "ghcr.io/stuttgart-things/crossplane-configurations/postgres-db:v0.3.1"
         }
         # micro-vm (crossplane-configurations#616): a throwaway micro-VM with
         # VS Code on a target cluster. Nothing pulls it. Its dependsOn is met by
