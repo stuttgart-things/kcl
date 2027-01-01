@@ -1,0 +1,100 @@
+---
+# One more node for micro-VMs: the KataNode XR of crossplane-configurations
+# machinery/kata-node.
+apiVersion: resources.stuttgart-things.com/v1alpha1
+kind: ClaimTemplate
+metadata:
+  name: kata-node
+  title: Kata node
+  description: One more node for a cluster that runs micro-VMs, when it has no room left. For the platform team.
+  tags:
+    - kata
+    - micro-vm
+    - proxmox
+    - crossplane
+spec:
+  type: xr-kata-node
+  source: oci://ghcr.io/stuttgart-things/xr-kata-node
+  tag: 0.1.0
+  xr:
+    apiVersion: resources.stuttgart-things.com/v1alpha1
+    kind: KataNode
+  # Markdown, Go text/template over .order .params .xr .live .cluster.
+  usage: |
+    Node **`{{ .xr.name }}`** for `{{ or .params.cluster "kata-labul" }}`. Once the order is Ready, micro-VMs start on it
+    by themselves.
+
+    **Before a teardown, drain the node.** The teardown deletes the VM at once, with
+    every micro-VM on it.
+  platformUsage: |
+    KataNode `{{ .xr.namespace }}/{{ .xr.name }}` on `{{ .cluster.name }}`.
+
+    ```bash
+    # {{ .cluster.name }}: what it is doing, or what failed
+    kubectl -n {{ .xr.namespace }} get katanode {{ .xr.name }}
+    # {{ or .params.cluster "kata-labul" }}
+    kubectl get nodes -L katacontainers.io/kata-runtime
+    ```
+
+    **Teardown.** Find the node's name with `kubectl get nodes`, then:
+
+    ```bash
+    kubectl drain <node> --ignore-daemonsets --delete-emptydir-data
+    # after the teardown, or no new node can join under that name
+    kubectl delete node <node>
+    ```
+  # Admins only: it takes a large VM from the lab.
+  orderRoles:
+    - backstage-platform
+  parameters:
+    - name: cluster
+      title: Cluster
+      type: string
+      default: kata-labul
+      enum:
+        - kata-labul
+      description: "The cluster that gets the node"
+
+    - name: name
+      title: Name
+      type: string
+      required: true
+      pattern: "^[a-z][a-z0-9-]{1,38}[a-z0-9]$"
+      minLength: 3
+      maxLength: 40
+      description: "Host name of the node, starting with the cluster's name, e.g. kata-labul-2. Cannot be changed later."
+
+    # ---- who and where
+    - name: owner
+      title: Ordered For
+      type: string
+      default: ""
+      description: "Backstage ref of the owner; empty = the platform team"
+      identity: owner
+
+    - name: requested_by
+      title: Requested By
+      type: string
+      default: ""
+      hidden: true
+      description: "the authenticated orderer (stamped by the API)"
+      identity: user
+
+    # Set by the order service.
+    - name: order_id
+      title: Order ID
+      type: string
+      default: ""
+      hidden: true
+
+    - name: management_cluster
+      title: Management Cluster
+      type: string
+      default: ""
+      hidden: true
+
+    - name: source_path
+      title: Source Path
+      type: string
+      default: ""
+      hidden: true
