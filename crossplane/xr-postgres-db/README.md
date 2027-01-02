@@ -44,6 +44,9 @@ Host, Vault path and backup retention come from `.live.info`: the `infoFields` o
 `PostgresDB` in machinery's watch set (stuttgart-things/flux
 `cicd/machinery/watch-config.yaml`).
 
+The pgAdmin section appears when the ManagementCluster has the `usageValues` key
+`<target cluster>.pgadmin` with the address, e.g. `apps-dev.pgadmin`.
+
 ## Tests
 
 ```bash

@@ -14,20 +14,23 @@ metadata:
 spec:
   type: xr-postgres-db
   source: oci://ghcr.io/stuttgart-things/xr-postgres-db
-  tag: 0.2.0
+  tag: 0.3.0
   xr:
     apiVersion: database.stuttgart-things.com/v1alpha1
     kind: PostgresDB
   # Markdown, Go text/template over .order .params .xr .live .cluster. Where
   # the credentials are, never what they are. Host, Secret, VaultPath and
   # Retention are infoFields of machinery's watch set (flux cicd/machinery).
+  # pgAdmin: usageValues <target cluster>.pgadmin of the ManagementCluster;
+  # without it the section is left out.
   usage: |
     {{- $i := .live.info }}
     {{- $db := or $i.Database "<database>" }}
     {{- $host := or $i.Host "<host>" }}
     {{- $ns := or .params.app_namespace (printf "postgres-%v" .params.name) }}
     {{- $secret := printf "postgres-%v" .params.name }}
-    {{- $vault := "" }}{{ with .cluster.values }}{{ $vault = index . "vault.addr" }}{{ end -}}
+    {{- $vault := "" }}{{ with .cluster.values }}{{ $vault = index . "vault.addr" }}{{ end }}
+    {{- $pgadmin := "" }}{{ with .cluster.values }}{{ $pgadmin = index . (printf "%v.pgadmin" $i.Cluster) }}{{ end -}}
     Postgres database **`{{ $db }}`** in the shared cluster `{{ or .params.cluster "shared" }}`.
 
     | | |
@@ -51,6 +54,13 @@ spec:
     {{ if $vault }}[Vault]({{ $vault }}){{ else }}Vault{{ end }}: log in with method **OIDC**, role `developer`.
     {{- if eq (printf "%v" .order.ownerKind) "group" }} Every member of team `{{ .order.ownerName }}` may read it.{{ end }}
 
+    {{ if $pgadmin -}}
+    **In the browser.** Open [pgAdmin]({{ $pgadmin }}) and log in with **ZITADEL**. The
+    database is listed as `{{ $db }}` under `{{ .order.owner }}`, a new one after a minute or
+    two. Connect with the password from Vault. If the login is refused, you have
+    no pgAdmin role yet: ask the platform team.
+
+    {{ end -}}
     **psql**, from a pod in the cluster. It asks for the password:
 
     ```bash
@@ -72,6 +82,8 @@ spec:
     kubectl -n postgres-{{ or .params.cluster "shared" }} port-forward service/{{ or .params.cluster "shared" }}-rw 5432
     ```
 
+    The forwarding ends after the first connection. Start it again for the next one.
+
     **App with a verified server.** Use the key `uri_verify_full`, mount the
     ConfigMap and set `PGSSLROOTCERT` to the path of `{{ $i.ServerCAKey }}`.
     {{- else -}}
@@ -83,7 +95,9 @@ spec:
     data back, ask the platform team.
 
     {{ if eq (printf "%v" (or .params.deletion_policy "Orphan")) "Delete" -}}
-    **A teardown deletes the database with all its data.**
+    **A teardown deletes the database with all its data.** Stop the app and
+    disconnect {{ if $pgadmin }}pgAdmin and `psql`{{ else }}`psql`{{ end }} first: the database cannot be dropped while someone is
+    connected, and the teardown waits until then.
     {{- else -}}
     A teardown keeps the database and its password. Only the same owner gets
     them back, by ordering the same name again.
