@@ -15,7 +15,7 @@ metadata:
 spec:
   type: xr-kata-node
   source: oci://ghcr.io/stuttgart-things/xr-kata-node
-  tag: 0.1.0
+  tag: 0.1.1
   xr:
     apiVersion: resources.stuttgart-things.com/v1alpha1
     kind: KataNode
